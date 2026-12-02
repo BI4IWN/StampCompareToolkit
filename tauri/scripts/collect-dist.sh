@@ -19,7 +19,13 @@ for f in "$bundle"/*.exe "$bundle"/nsis/*.exe; do
   [ -e "$f" ] || continue
   base="$(basename "$f")"
   case "$base" in
-    StampCompareToolkit-*) cp -f "$f" "$out/$base" ;;
+    StampCompareToolkit-*)
+      # 只收带当前版本号的产物：bundle 目录里可能留着上一次 Windows 构建的旧 exe，
+      # 无差别复制会把旧版本重新带回 dist（v3.6.38 实测踩到过）
+      case "$base" in
+        *"${ver}"*) cp -f "$f" "$out/$base" ;;
+        *) echo "skip stale $base" ;;
+      esac ;;
     *) cp -f "$f" "$out/StampCompareToolkit-Tauri-${ver}-win-x64-setup.exe" ;;
   esac
 done
