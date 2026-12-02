@@ -5,7 +5,7 @@
 <meta charset="UTF-8">
 <meta http-equiv="Content-Security-Policy" content="default-src * 'unsafe-inline' 'unsafe-eval' data: blob:; worker-src blob: data:; connect-src * data: blob:;">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>印章对比工具 v3.6.37</title>
+<title>印章对比工具 v3.6.38</title>
 <meta name="author" content="李劲松 (BI4IWN)">
 <meta name="description" content="印章对比工具 — 粘贴两张印章图片，自动提取归一化后多模式对比">
 <!-- OCR 由统一启动器 stamp_app.py 提供 (PaddleOCR + HTTP 服务) -->
@@ -2006,20 +2006,13 @@
     transform: rotate(8deg) scale(1.08);
   }
 
-  .ov-tol.disabled { opacity: .45; pointer-events: none; }
-  /* v3.6.35：取色工具栏三层布局 + 高级抽屉 + 情境提示 */
+  /* v3.6.35：取色工具栏三层布局 + 情境提示（v3.6.38：「⚙ 高级」抽屉已取消） */
   .ov-actions { flex-wrap: wrap; row-gap: 6px; }
   #ov-base-group { display: flex; align-items: center; gap: 4px; }
   .ov-base { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; color: #4a5160;
              padding: 6px 10px; border-radius: 7px; cursor: pointer; border: 1px solid transparent; }
   .ov-base:has(input:checked) { color: #b03d31; background: rgba(192,57,43,0.08); border-color: rgba(192,57,43,0.35); font-weight: 600; }
   .ov-base input { accent-color: #c0392b; margin: 0; }
-  #ov-adv { position: absolute; right: 12px; bottom: 52px; z-index: 60; display: flex; flex-direction: column; gap: 10px;
-            background: #fff; border: 1px solid #dfe3ea; border-radius: 10px; padding: 12px 14px;
-            box-shadow: 0 10px 34px rgba(20,30,45,0.18); }
-  #ov-adv[hidden] { display: none; }
-  #ov-adv .ov-tol { justify-content: space-between; }
-  #ov-adv-toggle.active { color: #c0392b; border-color: #c0392b; }
   #ov-hints { position: absolute; left: 12px; bottom: 12px; z-index: 55; display: flex; flex-direction: column; gap: 6px; max-width: 46%; }
   .ov-hint { display: flex; align-items: center; gap: 8px; background: rgba(255,255,255,0.96); border: 1px solid #e7cdb8;
              border-left: 3px solid #d98b3a; border-radius: 8px; padding: 7px 10px;
@@ -2521,9 +2514,6 @@
     background: var(--surface-muted);
   }
   .origin-viewer[data-mode="pick"] .ov-tol { display: flex; }
-  .ov-enh input[type="checkbox"] { accent-color: var(--text-secondary); }
-  .ov-enh input[type="range"] { width: 74px; }
-  .ov-enh b { min-width: 44px; text-align: right; }
 
   .origin-viewer[data-mode="crop"] .ov-actions,
   .origin-viewer[data-mode="circle"] .ov-actions,
@@ -4568,7 +4558,7 @@
         <rect x="11.15" y="3.1" width="3.7" height="4.2" fill="#ffffff"/>
         <path d="M8.8 13.6l2.9 3.1 5.4-6" fill="none" stroke="#d92b2b" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
       </svg>
-      <h1 title="印章对比工具 v3.6.26">印章对比工具 <span class="hero-ver" id="hero-ver">v3.6.37</span></h1>
+      <h1 title="印章对比工具 v3.6.38">印章对比工具 <span class="hero-ver" id="hero-ver">v3.6.38</span></h1>
       <div class="header-rec-mode" id="rec-mode-group" role="group" aria-label="识别方式" title="文字提取方式：本地识别（默认）或已配置的 AI 模型">
         <span class="header-rec-label">识别</span>
         <button class="mode-btn active" data-rec="local" aria-pressed="true">本地</button>
@@ -4921,7 +4911,7 @@
         <p class="inspector-verdict-empty" id="inspector-verdict-empty">加载两枚印章并完成提取后，在这里显示判定</p>
         <div class="inspector-verdict-body" id="inspector-verdict-body" hidden>
           <div class="inspector-score">
-            <span>相似度</span>
+            <span title="按墨色归一后的图比较：印章印得深/印得浅不影响结论；色相不同仍计为差异">相似度</span>
             <strong id="inspector-match">—</strong>
           </div>
           <div class="inspector-metric">
@@ -5095,35 +5085,22 @@
                 <option value="2">强</option>
               </select>
             </label>
+            <label class="ov-tol" id="ov-enh-wrap" title="颜色加深（按印章独立，只影响观感）：把淡章的墨色提正、深章保持原样。判定始终按墨色归一后的图比较，与这个档位无关">
+              <span>颜色加深</span>
+              <select id="ov-enh">
+                <option value="0">关</option>
+                <option value="0.4">轻</option>
+                <option value="0.75">中</option>
+                <option value="1">强</option>
+              </select>
+            </label>
           </div>
           <span class="ov-spacer" aria-hidden="true"></span>
-          <button type="button" class="btn" id="ov-adv-toggle" aria-expanded="false">⚙ 高级</button>
           <div class="ov-group ov-end-group">
             <button type="button" class="btn" id="ov-reset" title="清除当前框选/取色标记，恢复自动定位"><svg class="ui-icon" aria-hidden="true"><use href="#i-reset"/></svg>清除标记</button>
             <button type="button" class="btn" id="ov-cancel">取消</button>
             <button type="button" class="btn btn-primary" id="ov-apply">应用框选</button>
           </div>
-        </div>
-        <!-- ⚙ 高级抽屉：默认收起，浮动在工具栏上方 -->
-        <div class="ov-adv" id="ov-adv" hidden>
-          <label class="ov-tol" id="ov-match-wrap" title="匹配方式：墨量分解＝按“纸底→墨色”的浓度判墨（淡章不丢、纸底不吃，推荐）；色相/精确RGB 为旧方式，遇到特殊材料时可切回排查">
-            <span>匹配方式</span>
-            <select id="ov-match">
-              <option value="ink">墨量分解（推荐）</option>
-              <option value="hue">色相（旧）</option>
-              <option value="rgb">精确RGB（旧）</option>
-            </select>
-          </label>
-          <label class="ov-tol ov-enh" id="ov-enh-wrap" title="颜色加深：把淡章笔画压实、提亮；自动档按墨迹浓度估算倍数。只影响观感，不改判定">
-            <span>颜色加深</span>
-            <input type="checkbox" id="ov-enh-auto" checked>
-            <input type="range" id="ov-enh-thr" min="1" max="3" step="0.1" value="1" disabled>
-            <b id="ov-enh-val">自动</b>
-          </label>
-          <label class="ov-tol" id="ov-remember-wrap" title="换一张图片时沿用这次的配色与参数（默认关：不同单据的印章颜色差异大，沿用往往不合适）">
-            <span>记住配色</span>
-            <input type="checkbox" id="ov-remember">
-          </label>
         </div>
       </div>
     </div>
@@ -5205,7 +5182,7 @@
    ============================================================ */
 // OCR 服务地址：file:// 直开时无法用相对路径，回退到默认端口 8765
 var OCR_SERVER = location.protocol === 'file:' ? 'http://127.0.0.1:8765' : '';
-const APP_VERSION = '3.6.37';
+const APP_VERSION = '3.6.38';
 
 const state = {
   ref: { original: null, extracted: null, circular: false, rotate: 0, scaleX: 100, scaleY: 100, offsetX: 0, offsetY: 0, corners: null },
@@ -5214,8 +5191,8 @@ const state = {
   scaleAxis: 'uniform',   // 缩放轴: 'uniform' | 'x' | 'y'
   // 每枚印章独立的墨色设置（预设多选 + 手工取色），参考章与待验章互不影响
   ink: {
-    ref:  { presets: ['red'], customs: [], grayThreshold: 0.62, enhance: { auto: true, factor: 1 } },   // customs: [{hue, hex, on}]
-    test: { presets: ['red'], customs: [], grayThreshold: 0.62, enhance: { auto: true, factor: 1 } },
+    ref:  { presets: ['red'], customs: [], grayThreshold: 0.62, enhance: { level: 0 } },   // customs: [{hue, hex, on}]
+    test: { presets: ['red'], customs: [], grayThreshold: 0.62, enhance: { level: 0 } },
   },
   pickingTarget: null,    // 取色模式目标: 'ref' | 'test' | null
   _aiStampSeq: 0,         // AI 提取请求序号（丢弃过期响应）
@@ -6489,29 +6466,16 @@ function processStamp(img, target) {
   showStatus(`${target === 'ref' ? '参考章' : '待验章'}已加载 — 正在提取印章...`);
 
   // === 阶段 2：自动提取（预设色管线为"基础"；手工颜色在其上增量叠加/剔除）===
-  // 新图重置墨色选择（自动提取默认红章，手工颜色清空）
-  const prevEnhance = (state.ink[target] && state.ink[target].enhance) || { auto: true, factor: 1 };
-  // 纯手工模式下配色是"设置"：换图也沿用上次选好的颜色
-  const keepCfg = rememberColorsOn();
-  const prevCustoms = keepCfg ? ((state.ink[target] && state.ink[target].customs) || []) : [];
-  const prevTol = keepCfg ? (state.ink[target] && state.ink[target].pickTol) : undefined;
-  const prevFloor = keepCfg ? (state.ink[target] && state.ink[target].floor) : undefined;
-  const prevPaper = keepCfg ? (state.ink[target] && state.ink[target].paperRGB) : undefined;
-  const prevMorphLv = keepCfg
-    ? ((state.ink[target] && state.ink[target].morphLevel != null) ? state.ink[target].morphLevel
-       : ((state.ink[target] && state.ink[target].morph) ? 2 : 0))
-    : undefined;
-  state.ink[target] = { presets: ['red'], customs: prevCustoms, grayThreshold: GRAY_DEFAULT_THRESHOLD, enhance: prevEnhance };
-  if (prevTol !== undefined) state.ink[target].pickTol = prevTol;
-  if (prevFloor !== undefined) state.ink[target].floor = prevFloor;
-  if (prevPaper !== undefined) state.ink[target].paperRGB = prevPaper.slice();
-  if (prevMorphLv !== undefined) { state.ink[target].morphLevel = prevMorphLv; state.ink[target].morph = prevMorphLv > 0; }
+  // 新图重置墨色选择（自动提取默认红章，手工颜色清空）；「颜色加深」是这枚章的查看档位，换图沿用
+  const prevEnhance = (state.ink[target] && state.ink[target].enhance) || { level: 0 };
+  state.ink[target] = { presets: ['red'], customs: [], grayThreshold: GRAY_DEFAULT_THRESHOLD, enhance: prevEnhance };
   renderInkPanel(target);
 
   state[target] = {
     ...state[target],
     original: canvas,
     extracted: null,
+    rawExtracted: null,
     baseExtracted: null,
     _baseKey: null,
     _baseOriginal: null,
@@ -7262,16 +7226,7 @@ function inkMRun(C, inImg, W, H, N, inks, others, hexes, floor, paperRGB) {
   return { P0, P1, aIn: d.aIn, bOt: d.bOt, conf: d.conf, hits: d.hits };
 }
 
-// ===== 纯手工取色模式 =====
-// 只按所选 RGB 对整幅提取图做"保留/删除"，不参与色相、局部背景、墨迹评分、颜色加深等任何额外计算。
-// 开关与颜色配置都记在本机，清空比对不会抹掉，下次打开沿用上次的配置。
-function manualInkOn() {
-  try { return localStorage.getItem('stamp.manualInk') === '1'; } catch (e) { return false; }
-}
-
-// ===== v3.6.35：取色范围单选（自动提取+我点的颜色 / 只用我点的颜色）与「记住配色」 =====
-// 旧的「纯手工」「空白」两个开关由单选内部维护（写入同一组 localStorage 键，旧分发逻辑不用改）；
-// 「记住配色」接替旧「纯手工」的记忆职责，默认关（不同单据的印章颜色差异大，沿用往往不合适）。
+// ===== v3.6.35：取色范围单选（自动提取+我点的颜色 / 只用我点的颜色）=====
 // 提取范围按印章独立（v3.6.36）：单选只作用于当前编辑的这枚章。
 function inkBaseOf(target) {
   const im = target && state.ink[target];
@@ -7292,24 +7247,6 @@ function setPickBase(v, target) {
   // v3.6.36：只写本印章的状态 —— 全局键会让另一枚章的迁移回退读到它，造成跨章影响
   im.base = blank ? 'blank' : 'auto';
 }
-function rememberColorsOn() {
-  try {
-    let v = localStorage.getItem('stamp.rememberColors');
-    if (v === null) {
-      // 迁移：老用户开过纯手工 = 他们想沿用配色
-      v = localStorage.getItem('stamp.manualInk') === '1' ? '1' : '0';
-      try { localStorage.setItem('stamp.rememberColors', v); } catch (e) {}
-    }
-    return v === '1';
-  } catch (e) { return false; }
-}
-function setRememberColors(v) {
-  try { localStorage.setItem('stamp.rememberColors', v ? '1' : '0'); } catch (e) {}
-}
-
-function manualBlankOn() {
-  try { return manualInkOn() && localStorage.getItem('stamp.manualBlank') === '1'; } catch (e) { return false; }
-}
 
 function syncManualUi() {
   const tgt = (typeof OV !== 'undefined' && OV && OV.target) || state.target;
@@ -7317,12 +7254,6 @@ function syncManualUi() {
   const base = inkBaseOf(tgt);
   // 同步两个单选
   document.querySelectorAll('#ov-base-group input[name=ov-base]').forEach((r) => { r.checked = (r.value === base); });
-  // 记住配色
-  const rem = document.getElementById('ov-remember');
-  if (rem) rem.checked = rememberColorsOn();
-  // 「颜色加深」只在“只用我点的颜色”下不生效（该模式不做增强）
-  const enhWrap = document.getElementById('ov-enh-wrap');
-  if (enhWrap) enhWrap.classList.toggle('disabled', blank);
   // 空白模式下纸底/取纸底没有意义：纸底只服务于自动提取基底
   const paperBtn = document.getElementById('ov-pick-paper');
   if (paperBtn) paperBtn.disabled = blank;
@@ -7334,17 +7265,6 @@ function syncManualUi() {
   }
 }
 
-function setManualInk(v) {
-  try { localStorage.setItem('stamp.manualInk', v ? '1' : '0'); } catch (e) {}
-  syncManualUi();
-  ['ref', 'test'].forEach((t) => {
-    if (state[t] && (state[t].original || state[t].extracted)) {
-      try { recomputeExtracted(t); } catch (e) {}
-    }
-  });
-  try { ovRenderColors(); } catch (e) {}
-  showStatus(v ? '已开启纯手工取色：只按所选 RGB 增删颜色（配置会记住）' : '已关闭纯手工取色：恢复自动提取 + 智能匹配');
-}
 
 // ===== 墨量分解的提取实现（v3.6.34）=====
 // 在"基础自动提取"之上，用墨量分解结果决定每个像素的不透明度：
@@ -7368,6 +7288,26 @@ function inkMBlankBase(st) {
   g0.drawImage(src, Math.round((side - dw) / 2), Math.round((side - dh) / 2), dw, dh);
   c0._fit = { ratio: k, dx: Math.round((side - dw) / 2), dy: Math.round((side - dh) / 2), w: dw, h: dh };
   return c0;
+}
+
+// 去网点（可选，两档）：形态学开运算去掉细碎点状杂色，只留成片的笔画
+//   弱（半径 1）：只去 1~2 像素的孤立点（网点、颗粒），笔画几乎不受影响
+//   强（半径 2）：再粗一档，能压掉更密的网点，但细笔画会变细、极细的可能断
+// 基础提取与墨量分解两条路径共用（v3.6.38：此前只对手工取色后的结果生效）。返回清掉的像素数
+function inkMApplyMorph(img, OUT, ink) {
+  const morphLevel = (ink && ink.morphLevel != null) ? ink.morphLevel : (ink && ink.morph ? 2 : 0);
+  if (!(morphLevel > 0)) return 0;
+  const N = OUT * OUT;
+  const bin = new Uint8Array(N);
+  for (let i = 0; i < N; i++) bin[i] = img.data[i * 4 + 3] >= 128 ? 1 : 0;
+  const opened = morphLevel === 1
+    ? inkMIsolated(bin, OUT, OUT, 2, 2)     // 弱：只清孤立颗粒，细线不受影响
+    : inkMOpening(bin, OUT, OUT, 2);        // 强：开运算，压掉更密的网点（细线会变细）
+  let cut = 0;
+  for (let i = 0; i < N; i++) {
+    if (!opened[i] && img.data[i * 4 + 3] > 0) { img.data[i * 4 + 3] = 0; cut++; }
+  }
+  return cut;
 }
 
 function recomputeInkModel(target) {
@@ -7442,25 +7382,8 @@ function recomputeInkModel(target) {
     }
   }
 
-  // 去网点（可选，两档）：形态学开运算去掉细碎点状杂色，只留成片的笔画
-  //   弱（半径 1）：只去 1~2 像素的孤立点（网点、颗粒），笔画几乎不受影响
-  //   强（半径 2）：再粗一档，能压掉更密的网点，但细笔画会变细、极细的可能断
-  const morphLevel = ink.morphLevel != null ? ink.morphLevel : (ink.morph ? 2 : 0);
-  if (morphLevel > 0) {
-    const bin = new Uint8Array(N);
-    for (let i = 0; i < N; i++) bin[i] = img.data[i * 4 + 3] >= 128 ? 1 : 0;
-    const opened = morphLevel === 1
-      ? inkMIsolated(bin, OUT, OUT, 2, 2)     // 弱：只清孤立颗粒，细线不受影响
-      : inkMOpening(bin, OUT, OUT, 2);        // 强：开运算，压掉更密的网点（细线会变细）
-    let cut = 0;
-    for (let i = 0; i < N; i++) {
-      if (!opened[i] && img.data[i * 4 + 3] > 0) { img.data[i * 4 + 3] = 0; cut++; }
-    }
-    if (cut) removed += cut;
-  }
-
+  removed += inkMApplyMorph(img, OUT, ink);
   g.putImageData(img, 0, 0);
-  st.enhanceFactor = 1;                                  // 分解结果自带软边，不再做颜色加深
   st._inkHits = res.hits;
   st._inkPaper = Array.from(res.P0).map((v) => Math.round(v));
   let dw2 = null;
@@ -7470,7 +7393,14 @@ function recomputeInkModel(target) {
   } catch (e) { dw2 = null; }
   let finalCanvas = dw2 ? dw2.canvas : cur;
   if (st.circleLock) { try { finalCanvas = circleCropCanvas(finalCanvas, st.circleLock); } catch (e) {} }
-  st.extracted = finalCanvas;
+
+  // 颜色加深（v3.6.38）：分解出的笔画用的是原图颜色（淡章偏粉、偏浅），按档位做墨色归一。
+  // v3.6.37 及以前这里写死"不加深"，默认路径下开关怎么拨都没反应。
+  // rawExtracted 是"未加深"的几何结果，判定（computeStampDiff）只认它 —— 显示档位改不动结论
+  st.rawExtracted = finalCanvas;
+  const lam = inkDeepenLevel(target);
+  st.enhanceLevel = lam;
+  st.extracted = lam > 0 ? inkDeepenCanvas(finalCanvas, ink.paperRGB || st._inkPaper, lam) : finalCanvas;
   st.warpInfo = dw2 ? { ratio: dw2.ell.ratio, a: dw2.ell.a, b: dw2.ell.b } : null;
   st.inkSpec = activeInkSpec(target);
   st._sig = (st._sig || 0) + 1;
@@ -7560,75 +7490,6 @@ function inkMOpening(mask, W, H, r) {
   return out;
 }
 
-function recomputeManual(target) {
-  const st = state[target];
-  const blank = inkBaseOf(target) === 'blank';
-  let base = null;
-  if (blank) {
-    // 空白模式：不跑自动提取，直接从原图画一张方形底图（等比 contain，居中留白）
-    const src = st.original;
-    if (!src) return { added: 0, removed: 0 };
-    const side = Math.max(480, Math.min(1200, Math.round(Math.max(src.width, src.height))));
-    const c0 = document.createElement('canvas');
-    c0.width = side; c0.height = side;
-    const g0 = c0.getContext('2d');
-    const k = Math.min(side / src.width, side / src.height);
-    const dw = Math.round(src.width * k), dh = Math.round(src.height * k);
-    g0.drawImage(src, Math.round((side - dw) / 2), Math.round((side - dh) / 2), dw, dh);
-    base = c0;
-  } else {
-    base = st.baseExtracted || ensureBaseExtraction(target);
-  }
-  if (!base) return { added: 0, removed: 0 };
-  const OUT = base.width;
-  const cur = document.createElement('canvas');
-  cur.width = OUT; cur.height = OUT;
-  const g = cur.getContext('2d');
-  g.drawImage(base, 0, 0);
-  const img = g.getImageData(0, 0, OUT, OUT);
-  const d = img.data;
-  const ink = state.ink[target];
-  // 纯手工：容差＝每个通道允许多大偏差（盒式判定，比"球"更符合"同族颜色"的直觉）
-  // 4%→11、14%→38、40%→108、80%→216
-  const tolPct = Math.round((ink.pickTol || 0.14) * 100);
-  const tol = Math.max(8, Math.round(tolPct * 2.7));
-  const ex = ink.customs.filter((c) => c.on && c.exclude);
-  const ad = ink.customs.filter((c) => c.on && !c.exclude);
-  const near = (c, r, g2, b2) => {
-    if (!c.set) return false;
-    for (const q of c.set) {
-      if (Math.abs(r - q[0]) <= tol && Math.abs(g2 - q[1]) <= tol && Math.abs(b2 - q[2]) <= tol) return true;
-    }
-    return false;
-  };
-  const hits = {};
-  ink.customs.forEach((c) => { hits[c.hex] = 0; });
-  let added = 0, removed = 0;
-  for (let i = 0; i < d.length; i += 4) {
-    const r = d[i], g2 = d[i+1], b2 = d[i+2];
-    let hitEx = null;
-    for (const c of ex) { if (near(c, r, g2, b2)) { hitEx = c; break; } }
-    if (hitEx) { hits[hitEx.hex] = (hits[hitEx.hex] || 0) + 1; if (d[i+3] !== 0) { d[i+3] = 0; removed++; } continue; }
-    let hitAd = null;
-    for (const c of ad) { if (near(c, r, g2, b2)) { hitAd = c; break; } }
-    if (hitAd) {
-      hits[hitAd.hex] = (hits[hitAd.hex] || 0) + 1;
-      if (d[i+3] !== 255) { d[i+3] = 255; added++; }
-    } else if (blank && d[i+3] !== 0) {
-      // 空白模式：基底就是"什么都没选中"，所以没被提取色选中的一律去掉
-      d[i+3] = 0; removed++;
-    }
-    // 非空白模式：基底是自动提取的结果，没选中就保持原样（纯手工只做"按 RGB 增/删"）
-  }
-  g.putImageData(img, 0, 0);
-  st.extracted = cur;
-  st.enhanceFactor = 1;
-  st._inkHits = hits;
-  drawExtractedPreview(target, cur);
-  scheduleOvHints();
-  return { added, removed };
-}
-
 // 取色后提示：所选颜色离纸底太近时，模型会"至少这么浓"，容易把纸底/正文一起带进来
 // 纸底色：优先用模型给出的全图纸色；还没跑过模型时，用 200px 缩略图快速估一个（结果缓存）
 function inkPaperOf(st) {
@@ -7676,8 +7537,8 @@ function addCustomInk(target, r, g, b, exclude, colorSet) {
       _lastInkNotice = `颜色 ${dup.hex} 已在列表里，已重新启用`;
       return false;
     }
-    // 已在用：仍然按当前容差/匹配模式重算一次。
-    // 之前这里直接 return，用户改过容差或切过匹配模式后再点同色，界面毫无反应，
+    // 已在用：仍然按当前设置重算一次。
+    // 之前这里直接 return，用户改过浓度下限后再点同色，界面毫无反应，
     // 看起来就像"提示已存在但没剔掉"。
     _lastInkNotice = `颜色 ${dup.hex} 已在列表里，已按当前设置重新应用`;
     applyInkSelection(target, `重新应用颜色 ${dup.hex}`, (d) => {
@@ -7685,8 +7546,8 @@ function addCustomInk(target, r, g, b, exclude, colorSet) {
       const moved = (hits !== undefined) ? hits : (exclude ? d.removed : d.added);
       if (!moved) {
         const hint = exclude
-          ? '未命中任何像素 —— 调大「剔除容差」或把匹配切到「精确RGB」再试'
-          : '未命中任何像素 —— 换一处笔画取色，或把匹配切到「精确RGB」再试';
+          ? '未命中任何像素 —— 这个颜色在当前结果里已经没有了'
+          : '未命中任何像素 —— 换一处笔画取色，或把「浓度下限」调小再试';
         _lastInkNotice = `颜色 ${dup.hex} ${hint}`;
         return `${stampLabel(target)} · ${_lastInkNotice}`;
       }
@@ -7708,19 +7569,10 @@ function addCustomInk(target, r, g, b, exclude, colorSet) {
   // 新加的是"提取"色：先清掉会把它一起剔掉的旧排除色（以最后操作为准）
   let purgedExclude = 0;
   if (!exclude) {
-    const tolNow = state.ink[target].pickTol || 0.14;
-    const hueWinNew = Math.min(22, 6 + tolNow * 40);
-    const rgbMode = inkMatchMode(target) === 'rgb';
-    const rgbTol = Math.max(6, tolNow * 120);
+    // 与新取色"撞色"的判定：色相窗 ±11.6°、RGB 距离 21（原「容差」滑杆的默认刻度，该滑杆已由浓度下限取代）
+    const hueWinNew = 11.6;
     ink.customs = ink.customs.filter(c => {
       if (!c.exclude || !c.on) return true;
-      if (rgbMode) {
-        const p0 = (c.set && c.set[0]) || null;
-        if (!p0) return true;
-        const d = Math.sqrt((r - p0[0]) ** 2 + (g - p0[1]) ** 2 + (b - p0[2]) ** 2);
-        if (d <= rgbTol) purgedExclude++;
-        return d > rgbTol;
-      }
       const satPick = c.sat || 0;
       let hit = false;
       if (satPick > 0.18) {
@@ -7739,7 +7591,7 @@ function addCustomInk(target, r, g, b, exclude, colorSet) {
         const pg = p0 ? p0[1] : pr;
         const pb = p0 ? p0[2] : pr;
         const dPix = Math.sqrt((r - pr) ** 2 + (g - pg) ** 2 + (b - pb) ** 2);
-        hit = dPix <= Math.max(14, tolNow * 150);
+        hit = dPix <= 21;
       }
       if (hit) purgedExclude++;
       return !hit;
@@ -8035,100 +7887,103 @@ function enhanceStats(canvas) {
   return { meanA: sumA / n, meanS: sumS / n, n };
 }
 
-function computeAutoEnhance(canvas) {
-  if (!canvas) return 1;
-  const st = enhanceStats(canvas);
-  if (!st.n) return 1;
-  // 淡色章两个特征：alpha 低（笔画虚）、饱和度低（颜色被纸白冲淡）。
-  // 两个维度都算进强度，避免只看 alpha 时对「淡粉章」估得太轻。
-  let f = 1 + Math.max(0, (190 - st.meanA)) / 78;
-  if (st.meanS < 0.34) f += (0.34 - st.meanS) * 2.2;
-  return Math.max(1, Math.min(2.6, f));
-}
-
-// 估算「墨色本色」：取 alpha 最高的那批像素的加权平均 RGB（淡色章里最浓的笔画）
-function estimateInkColor(img) {
-  const d = img.data;
+// ---- 颜色加深 = 墨色归一（v3.6.38）----
+// 旧实现（alpha gamma + 饱和度放大）有两个硬伤：
+//   1) 以最小通道为锚放大色差 —— 红通道已经顶到 255 的亮色电子章几乎不变（实测 #ff979a 开到最强仍是粉的）；
+//   2) 改了 alpha —— 自动对齐用的蒙版随之改变（实测把旋转从 -4.5° 带偏到 -46°）。
+// 现在改为「墨色归一」：每个像素按墨量拆成 纸色 + 墨量 × 墨色，再把墨色统一成同色相的标准墨色。
+//   · 只改颜色，alpha 一律不动 → 对齐、墨迹重合度都不受影响
+//   · 同一枚章不论印得深、印得浅，归一后都落在同一条标准墨色上 → 判定不再被印深印浅左右
+// lam：0 = 原样；轻 0.4 / 中 0.75 / 强 1（1 = 完全归一）
+// mode：'display' 显示用（深墨保持原本的深，只把淡墨提上来）；'compare' 判定用（两枚章映射到同一个标准墨色）
+function inkNormalizeInk(imgData, P, lam, mode) {
+  if (!(lam > 0) || !P) return null;
+  const d = imgData.data;
   let maxA = 0;
   for (let i = 3; i < d.length; i += 4) if (d[i] > maxA) maxA = d[i];
-  if (maxA < 24) return null;
-  const cutoff = Math.max(40, maxA * 0.55);
-  let r = 0, g = 0, b = 0, w = 0;
-  for (let i = 0; i < d.length; i += 4) {
-    const a = d[i + 3];
-    if (a < cutoff) continue;
-    r += d[i] * a; g += d[i + 1] * a; b += d[i + 2] * a; w += a;
+  if (maxA < 40) return null;
+
+  // 1) 核心墨色 K：alpha 够实（≥0.7×最高值）的像素里，离纸色最远的前 30%，逐通道取中位数。
+  //    中位数抗异常值 —— 混进少量正文/签名也不会把墨色带偏。抽样上限 8000 点，大图也快。
+  const total = d.length >> 2;
+  const step = Math.max(1, Math.round(total / 8000));
+  const thrA = Math.max(40, maxA * 0.7);
+  const pts = [];
+  for (let i = 0; i < d.length; i += 4 * step) {
+    if (d[i + 3] < thrA) continue;
+    const d0 = Math.abs(d[i] - P[0]), d1 = Math.abs(d[i + 1] - P[1]), d2 = Math.abs(d[i + 2] - P[2]);
+    pts.push([Math.max(d0, d1, d2), d[i], d[i + 1], d[i + 2]]);
   }
-  if (!w) return null;
-  let ar = r / w / 255, ag = g / w / 255, ab = b / w / 255;
-  const mx = Math.max(ar, ag, ab), mn = Math.min(ar, ag, ab);
-  const sat = mx > 0 ? (mx - mn) / mx : 0;
-  // 近中性的灰章不强行染色，避免把灰章变红
-  if (sat < 0.06) return null;
-  // 把平均色推到本色：彩度拉到 0.72、亮度压到 0.86，作为"标准墨色"参考
-  const targetS = 0.72, targetV = Math.min(0.9, mx * 0.94);
-  const k = targetS / sat;
-  let nr = mn + (ar - mn) * k, ng = mn + (ag - mn) * k, nb = mn + (ab - mn) * k;
-  const nmx = Math.max(nr, ng, nb) || 1;
-  nr = nr / nmx * targetV; ng = ng / nmx * targetV; nb = nb / nmx * targetV;
-  return [nr * 255, ng * 255, nb * 255];
+  if (pts.length < 20) return null;
+  pts.sort((a, b) => b[0] - a[0]);
+  const top = pts.slice(0, Math.max(20, Math.round(pts.length * 0.3)));
+  const med = (k) => { const arr = top.map((p) => p[k]).sort((a, b) => a - b); return arr[arr.length >> 1]; };
+  const K = [med(1), med(2), med(3)];
+  const k = [K[0] - P[0], K[1] - P[1], K[2] - P[2]];
+
+  // 2) 标准墨色 Kc：保留这枚章自己的色相（红章还是红、蓝章还是蓝 → 色相不同仍计入差异），
+  //    彩度固定 0.85；明度 compare 固定 0.62，display 取 min(实际明度, 0.62)，深墨不会被"提亮"。
+  //    「纸→墨」接近中性的（黑/灰章）不染色，给一个深灰。
+  const chroma = Math.max(...k) - Math.min(...k);
+  const mag = Math.max(Math.abs(k[0]), Math.abs(k[1]), Math.abs(k[2])) || 1;
+  const hsvK = rgbToHsv(K[0], K[1], K[2]);
+  let Kc;
+  if (chroma / mag >= 0.15) {
+    const v = (mode === 'compare') ? 0.62 : Math.min(hsvK.v, 0.62);
+    Kc = hsvToRgb(hsvK.h, 0.85, Math.max(0.2, v));
+  } else {
+    const v = (mode === 'compare') ? 0.30 : Math.min(hsvK.v, 0.30);
+    Kc = [v * 255, v * 255, v * 255];
+  }
+
+  // 3) 逐像素重着色：t = 墨量（在"纸→墨"方向上的投影，按本枚章自己的墨色归一，淡章浓章可比）。
+  //    残差 e = 这条直线解释不了的部分（另一种墨、压章的黑色正文）原样保留，避免被洗成红色/纸色。
+  const kk = k[0] * k[0] + k[1] * k[1] + k[2] * k[2] || 1;
+  const gT = 1 - 0.30 * lam;
+  const clamp = (x) => (x < 0 ? 0 : (x > 255 ? 255 : Math.round(x)));
+  for (let i = 0; i < d.length; i += 4) {
+    if (d[i + 3] < 6) continue;
+    const v0 = d[i] - P[0], v1 = d[i + 1] - P[1], v2 = d[i + 2] - P[2];
+    let t = (v0 * k[0] + v1 * k[1] + v2 * k[2]) / kk;
+    t = t < 0 ? 0 : (t > 1 ? 1 : t);
+    const t2 = Math.pow(t, gT);
+    const e0 = v0 - t * k[0], e1 = v1 - t * k[1], e2 = v2 - t * k[2];
+    const n0 = 255 + t2 * (Kc[0] - 255) + e0;
+    const n1 = 255 + t2 * (Kc[1] - 255) + e1;
+    const n2 = 255 + t2 * (Kc[2] - 255) + e2;
+    d[i] = clamp(d[i] + (n0 - d[i]) * lam);
+    d[i + 1] = clamp(d[i + 1] + (n1 - d[i + 1]) * lam);
+    d[i + 2] = clamp(d[i + 2] + (n2 - d[i + 2]) * lam);
+  }
+  return { K, Kc: Kc.map((v) => Math.round(v)) };
 }
 
-function applyEnhance(img, factor, cutAlpha) {
-  if (!(factor > 1.001) && !(cutAlpha > 0)) return;
-  const cut = (cutAlpha || 0) * 255;
-  const d = img.data;
-  const ink = estimateInkColor(img);
-  // 向墨色本色收拢：淡章的笔画被纸张白冲淡，收拢后同一 alpha 也能"更实"。
-  // U67-D05：旧上限 0.7 会把整枚章 70% 拉向同一个平均色，局部墨色层次被抹平
-  // （lapVar 腰斩、边缘更糊）。收拢只做轻微校正，保留每个像素的墨色差异。
-  const pull = ink ? Math.min(0.15, 0.15 * (factor - 1)) : 0;
-  // alpha 重映射：把 [cut,1] 线性铺满 0-1，再轻微 gamma。
-  // 不做 1-(1-a)^k 这种"指数提亮"——那会把笔画外围的抗锯齿边一起堆成实心，
-  // 就是淡章里最刺眼的"晕染/糊成一片"。
-  const floor = cut ? cut / 255 : 0;
-  const gammaA = Math.max(0.66, 0.86 - 0.075 * (factor - 1));
-  const satK = 1 + 0.55 * (factor - 1);  // 饱和度提升
-  const satFloor = 0.18 + 0.20 * (factor - 1); // 彩度下限：只补回墨色，不把所有像素拉成同一彩度
-  const dimK = 1 - 0.10 * (factor - 1);  // 略压亮度，视觉更实
-  for (let i = 0; i < d.length; i += 4) {
-    const a = d[i + 3];
-    if (a < 6) continue;
-    const an = a / 255;
-    if (floor && an < floor) {      // 先切掉极淡的一圈，再线性拉伸剩下的笔画
-      d[i + 3] = 0;
-      continue;
-    }
-    const rel = floor < 1 ? (an - floor) / (1 - floor) : 1;
-    const na = Math.pow(Math.max(0, Math.min(1, rel)), gammaA) * 255;
-    d[i + 3] = na > 255 ? 255 : na;
-    if (na < 6) continue;
-    let r = d[i] / 255, g = d[i + 1] / 255, b = d[i + 2] / 255;
-    const mx = Math.max(r, g, b);
-    if (mx > 0) {
-      const mn = Math.min(r, g, b);
-      const sat = (mx - mn) / mx;
-      if (sat > 0.02) {
-        const nsat = Math.min(1, Math.max(sat * satK, satFloor));
-        const k = nsat / sat;
-        const gray = mx - (mx - mn);
-        // 以 min 通道为锚点放大色差，避免整体偏色
-        r = mn + (r - mn) * k;
-        g = mn + (g - mn) * k;
-        b = mn + (b - mn) * k;
-        void gray;
-      }
-    }
-    let rr = r * 255 * dimK, gg = g * 255 * dimK, bb = b * 255 * dimK;
-    if (pull) {
-      rr = rr * (1 - pull) + ink[0] * pull;
-      gg = gg * (1 - pull) + ink[1] * pull;
-      bb = bb * (1 - pull) + ink[2] * pull;
-    }
-    d[i] = Math.max(0, Math.min(255, rr));
-    d[i + 1] = Math.max(0, Math.min(255, gg));
-    d[i + 2] = Math.max(0, Math.min(255, bb));
-  }
+// 返回"颜色加深后"的新画布（不动入参）。只看观感，判定用的是另一份未加深的结果
+function inkDeepenCanvas(src, P, lam) {
+  const c = document.createElement('canvas');
+  c.width = src.width; c.height = src.height;
+  const g = c.getContext('2d');
+  g.drawImage(src, 0, 0);
+  const img = g.getImageData(0, 0, c.width, c.height);
+  inkNormalizeInk(img, P || [252, 251, 251], lam, 'display');
+  g.putImageData(img, 0, 0);
+  return c;
+}
+
+// 颜色加深档位（按印章独立）：关 0 / 轻 0.4 / 中 0.75 / 强 1
+function inkDeepenLevel(target) {
+  const enh = state.ink[target] && state.ink[target].enhance;
+  const lv = enh ? Number(enh.level) : 0;
+  return Number.isFinite(lv) ? Math.max(0, Math.min(1, lv)) : 0;
+}
+
+// HSV → RGB（h: 0-360，s/v: 0-1），供墨色归一算标准墨色用
+function hsvToRgb(h, s, v) {
+  const hh = ((h % 360) + 360) % 360 / 60;
+  const i = Math.floor(hh) % 6, f = hh - Math.floor(hh);
+  const p = v * (1 - s), q = v * (1 - f * s), t = v * (1 - (1 - f) * s);
+  const m = [[v, t, p], [q, v, p], [p, v, t], [p, q, v], [t, p, v], [v, p, q]][i];
+  return m.map((x) => x * 255);
 }
 
 // ============================================================
@@ -8326,24 +8181,6 @@ function inkFillRatio(canvasEl, ell) {
   return area > 0 ? ink / area : 1;
 }
 
-// 取色/剔除的匹配方式：hue=按色相+彩度（默认，抓相邻深浅）；rgb=只认与所选颜色相近的像素
-// 取色/剔除的匹配方式：ink=墨量分解（默认，按"纸底→墨色"的浓度判墨，淡章不丢、纸底不吃）
-//                  hue=按色相+彩度（旧，抓相邻深浅）；rgb=只认与所选颜色相近的像素（旧）
-// 匹配方式按印章独立（v3.6.36）：参考章/待验章的墨色往往不同，
-// 改一枚的匹配方式不应影响另一枚。localStorage 仅作首次迁移默认。
-function inkMatchMode(target) {
-  const im = target && state.ink[target];
-  if (im && im.matchMode) return im.matchMode;
-  try {
-    const v = localStorage.getItem('stamp.matchMode');
-    return (v === 'hue' || v === 'rgb') ? v : 'ink';
-  } catch (e) { return 'ink'; }
-}
-function setInkMatchMode(m, target) {
-  const v = (m === 'hue' || m === 'rgb') ? m : 'ink';
-  if (target && state.ink[target]) state.ink[target].matchMode = v;
-  else { try { localStorage.setItem('stamp.matchMode', v); } catch (e) {} }
-}
 
 function dewarpEnabled() {
   try { return localStorage.getItem('stamp.dewarp') !== 'off'; } catch (e) { return true; }
@@ -8481,27 +8318,28 @@ function dewarpExtracted(target, canvasEl) {
   return { canvas: cur, ell: { ratio: first.ratio, a: first.a, b: first.b, rounds, chain: log } };
 }
 
-// 在基础自动提取上增量应用手工颜色：
-//   提取色 → 原图中匹配色相的像素叠加进来（已有墨迹处不动）
-//   排除色 → 当前结果中匹配的像素 alpha 置 0
-// 返回 { added, removed } 像素计数
+// ============================================================
+// 按当前取色配置重算提取结果，返回 { added, removed } 像素计数
+//   有手工色 / 「只用我点的颜色」 → 墨量分解（recomputeInkModel）
+//   否则                         → 预设色的基础提取结果
+// 两条路径都依次做：去网点 → 颜色加深 → 圆章校正
+// （v3.6.38 起只有墨量分解一种匹配方式；旧的「色相 / 精确RGB」增量分支已删除）
+// ============================================================
 function recomputeExtracted(target) {
   // 提取结果变了 → 像素缓存作废（下次取色重新采样）
   try { const st0 = state[target]; if (st0 && st0.extracted) invalidatePixels(st0.extracted); } catch (e) {}
   const st = state[target];
   if (st.circleCanvas) {            // 手动椭圆已归一：直接用它，不再自动提取
-    st.extracted = st.circleCanvas;
-    st.enhanceFactor = 1;
+    // 手动椭圆已归一：加深同样只作用于显示，判定用 raw
+    const lamC = inkDeepenLevel(target);
+    st.rawExtracted = st.circleCanvas;
+    st.enhanceLevel = lamC;
+    st.extracted = lamC > 0 ? inkDeepenCanvas(st.circleCanvas, inkPaperOf(st) || [252, 251, 251], lamC) : st.circleCanvas;
     drawExtractedPreview(target, st.extracted);
     return { added: 0, removed: 0 };
   }
-  // 墨量分解（默认匹配方式）：有手工色时走新模型；纯手工勾选时同样以它为准
-  const pickBaseNow = inkBaseOf(target);
-  if (inkMatchMode(target) === 'ink' && (pickBaseNow === 'blank' || state.ink[target].customs.some((c) => c.on))) {
+  if (inkBaseOf(target) === 'blank' || state.ink[target].customs.some((c) => c.on)) {
     return recomputeInkModel(target);
-  }
-  if (pickBaseNow === 'blank') {
-    return recomputeManual(target);
   }
   const base = ensureBaseExtraction(target);
   if (!base) return { added: 0, removed: 0 };
@@ -8511,273 +8349,15 @@ function recomputeExtracted(target) {
   const curCtx = cur.getContext('2d');
   curCtx.drawImage(base, 0, 0);
   const img = curCtx.getImageData(0, 0, OUT, OUT);
-  const ink = state.ink[target];
-  const customs = ink.customs.filter(c => c.on);
-
-  let added = 0, removed = 0;
-
-  let excludeColors = [];
-  let hitCounts = [];
-  if (customs.length) {
-    const map = cropMapFor(st);
-    const orig = getOrigData(st);
-    const ow = orig._w, oh = orig._h;
-    const TOL2 = PICK_COLOR_TOL * PICK_COLOR_TOL;
-    // 淡色章：点到的"墨色"其实很接近纸白。只按颜色匹配会把整片纸/正文一起吞进来
-    // （表现就是提取结果晕染）。这里对浅色取色额外要求"比周围底色更深"。
-    const lightPick = customs.some(c => !c.exclude && ((c.val || 0) >= 0.72 || c.light || (c.sat || 0) < 0.10));
-    let bgSum = null;
-    if (lightPick) {
-      // 积分图求局部平均亮度，用于判断"这个像素是不是比周围更深"
-      const W1 = ow + 1;
-      bgSum = new Float64Array(W1 * (oh + 1));
-      for (let y = 0; y < oh; y++) {
-        let rowAcc = 0;
-        for (let x = 0; x < ow; x++) {
-          const o = (y * ow + x) * 4;
-          rowAcc += orig.data[o] * 0.299 + orig.data[o + 1] * 0.587 + orig.data[o + 2] * 0.114;
-          bgSum[(y + 1) * W1 + (x + 1)] = bgSum[y * W1 + (x + 1)] + rowAcc;
-        }
-      }
-    }
-    const bgMeanAt = (x, y) => {
-      const R = 10, W1 = ow + 1;
-      const x0 = Math.max(0, x - R), x1 = Math.min(ow - 1, x + R);
-      const y0 = Math.max(0, y - R), y1 = Math.min(oh - 1, y + R);
-      const a = bgSum[y0 * W1 + x0], b = bgSum[y0 * W1 + (x1 + 1)];
-      const c2 = bgSum[(y1 + 1) * W1 + x0], d2 = bgSum[(y1 + 1) * W1 + (x1 + 1)];
-      return (d2 + a - b - c2) / ((x1 - x0 + 1) * (y1 - y0 + 1));
-    };
-
-    // 1) 提取色 + 2) 排除色：单遍扫描像素，内部逐色判断（颜色多时避免 N 次全图扫描）
-    const RGBMODE = inkMatchMode(target) === 'rgb';
-    // 精确 RGB 的容差：不能直接用 tolV（它在下面才声明，会踩 TDZ）
-    const rgbTolNow = () => Math.max(6, (state.ink[target].pickTol || 0.14) * 120);
-    const extractColors = customs.filter(c => !c.exclude && c.on !== false);
-    excludeColors = customs.filter(c => c.exclude && c.on !== false);
-    // 每个排除色实际命中多少像素：用于"点了同色却像没反应"时的准确反馈
-    hitCounts = new Array(excludeColors.length).fill(0);
-    // 提取色的"主色"（用户实际点到的那一个）。颜色簇里可能混入正文/抗锯齿色，
-    // 排除深色正文时只有主色才可靠地代表印章主体，用它做保护。
-    const extractPrimary = extractColors.map(c => (c.set && c.set[0]) || null).filter(Boolean);
-    let rMin = 255, rMax = 0, gMin = 255, gMax = 0, bMin = 255, bMax = 0;
-    for (const c of extractColors) {
-      for (const p of (c.set || [])) {
-        rMin = Math.min(rMin, p[0]); rMax = Math.max(rMax, p[0]);
-        gMin = Math.min(gMin, p[1]); gMax = Math.max(gMax, p[1]);
-        bMin = Math.min(bMin, p[2]); bMax = Math.max(bMax, p[2]);
-      }
-    }
-    const margin = PICK_COLOR_TOL;
-    // 深色取色按"不比所选更亮"匹配，笔画内部可能远比所选更暗 —— 包围盒下界要放开到 0
-    const hasDarkPick = extractColors.some(c => c.dark);
-    if (hasDarkPick) { rMin = 0; gMin = 0; bMin = 0; }
-    if (extractColors.length) {
-      rMin = Math.max(0, rMin - margin); rMax = Math.min(255, rMax + margin);
-      gMin = Math.max(0, gMin - margin); gMax = Math.min(255, gMax + margin);
-      bMin = Math.max(0, bMin - margin); bMax = Math.min(255, bMax + margin);
-    }
-
-    // 排除色的容差：按亮度（V）为主、色相（H）为辅
-    const tolV = state.ink[target].pickTol || 0.14;
-
-    for (let y = 0; y < OUT; y++) {
-      const oy = Math.min(oh - 1, Math.max(0, Math.round(map.sy + (y - map.dy) / map.ratio)));
-      const rowO = oy * ow;
-      const rowI = y * OUT;
-      for (let x = 0; x < OUT; x++) {
-        const i = (rowI + x) * 4;
-        const ox = Math.min(ow - 1, Math.max(0, Math.round(map.sx + (x - map.dx) / map.ratio)));
-        const oi = (rowO + ox) * 4;
-        const r = orig.data[oi], g = orig.data[oi + 1], b = orig.data[oi + 2];
-        // 同一像素的颜色只算一次 HSV（此前每个手工色都重算一遍，颜色多时 Windows 上明显卡）
-        let _hsv = null;
-        const HSV = () => (_hsv || (_hsv = rgbToHsv(r, g, b)));
-
-        // —— 排除：先减后加，排除优先于新增，避免"刚加进来又被剔掉"的抖动 ——
-        if (excludeColors.length) {
-          const mx0 = Math.max(r, g, b), mn0 = Math.min(r, g, b);
-          const vNow = mx0 / 255;
-          const sNow = mx0 > 0 ? (mx0 - mn0) / mx0 : 0;
-          let hit = false, hitIdx = -1;
-          for (let ci = 0; ci < excludeColors.length; ci++) {
-            const c = excludeColors[ci];
-            const satPick = c.sat || 0;
-            if (RGBMODE) {
-              const p0 = (c.set && c.set[0]) || null;
-              if (!p0) continue;
-              const dPix = Math.sqrt((r - p0[0]) ** 2 + (g - p0[1]) ** 2 + (b - p0[2]) ** 2);
-              if (dPix > rgbTolNow()) continue;
-            } else if ((c.val || 0) <= 0.34) {
-              // 近黑 / 深色排除：HSV 在低 V 时饱和度极不稳定（#390001 会被算成 S≈1），
-              // 若按"彩色剔除"走色相窗，会因色相与红章几乎重合而把整枚暗红章一起删掉。
-              // 这里改用"暗度带"：只删与所选深色同深/更深的正文像素，不再看宽色相窗。
-              const vLimit = Math.min(0.55, Math.max(0.34, (c.val || 0) + 0.16));
-              if (vNow > vLimit) continue;
-              const p0 = (c.set && c.set[0]) || null;
-              if (!p0) continue;
-              if (satPick < 0.18) {
-                // 中性深灰/黑：仍按 RGB 距离，避免把同亮度的暗红章当成灰字
-                const dPix = Math.sqrt((r - p0[0]) ** 2 + (g - p0[1]) ** 2 + (b - p0[2]) ** 2);
-                const dTol = Math.max(16, tolV * 130);
-                if (dPix > dTol) continue;
-              } else if (extractPrimary.length) {
-                // 已匹配提取色的印章主体优先保留：只有"明显更接近排除色"的像素才删。
-                // 用主色而不是整簇颜色比较，避免颜色簇里的正文色把正文自己保护下来。
-                let dEx = Infinity;
-                for (const q of (c.set || [])) {
-                  const d = Math.sqrt((r - q[0]) ** 2 + (g - q[1]) ** 2 + (b - q[2]) ** 2);
-                  if (d < dEx) dEx = d;
-                }
-                let dStamp = Infinity;
-                for (const q of extractPrimary) {
-                  const d = Math.sqrt((r - q[0]) ** 2 + (g - q[1]) ** 2 + (b - q[2]) ** 2);
-                  if (d < dStamp) dStamp = d;
-                }
-                if (dStamp + 12 < dEx) continue;
-              }
-            } else if (satPick > 0.18) {
-              // 彩色剔除：按色相 + 彩度判定，不再要求亮度一致
-              // （用户点的是鲜红 #ff0000，但章上的红其实暗得多；只比亮度就"点了没反应"）
-              // 容差滑杆控制色相窗口：4% → ±7.6°，40% → ±22°（封顶，避免整枚章被一起删掉）
-              const hueWin = Math.min(22, 6 + tolV * 40);
-              if (sNow < 0.15) continue;   // 有彩的像素才参与色相判定
-              const hNow = hueOf(r, g, b);
-              // 颜色条目存的字段是 hue（老代码这里读 c.h，恒为 undefined →
-              // NaN 比较永远为 false，等于"任何彩色排除色都能命中所有彩色像素"，
-              // 这就是"多次剔除后整枚章被清空、再加颜色也回不来"的真凶）
-              const cHue = (c.hue !== undefined ? c.hue : (c.h || 0));
-              let dh = Math.abs(hNow - cHue);
-              if (dh > 180) dh = 360 - dh;
-              if (dh > hueWin) continue;
-              if (satPick < 0.35) {
-                // 点的是"淡粉边"这类低彩度色：只清同样淡的，别把浓墨一起吃光
-                if (sNow > satPick + 0.18) continue;
-                if (Math.abs(vNow - (c.val || 0)) > 0.30) continue;
-              } else if (Math.abs(vNow - (c.val || 0)) > 0.62) {
-                // 高饱和：色相相同但深/浅差得太远的（极深描边、极浅边缘）不一起清
-                continue;
-              }
-            } else {
-              // 灰色/低彩剔除：按"与被剔颜色的 RGB 距离"判定，而不是只看亮度区间
-              // （只看 V 会把同一亮度带里的淡红笔画一起带走 → 表现为"剔一个色、别的色也没了"）
-              const p0 = (c.set && c.set[0]) || null;
-              const pr = p0 ? p0[0] : Math.round(255 * (c.val || 0));
-              const pg = p0 ? p0[1] : pr;
-              const pb = p0 ? p0[2] : pr;
-              const dPix = Math.sqrt((r - pr) ** 2 + (g - pg) ** 2 + (b - pb) ** 2);
-              const dTol = Math.max(14, tolV * 150);   // 18% 容差 → 约 27
-              if (dPix > dTol) continue;
-            }
-          hit = true; hitIdx = ci;
-          break;
-          }
-          if (hit) {
-            if (hitIdx >= 0) hitCounts[hitIdx]++;
-            // 状态栏的"剔除 N 像素"要反映真实 ink 减少：此前只统计去孤立噪点，
-            // 排除色直接清 alpha 不计入，导致 -59,257 被报成 138。
-            if (img.data[i + 3] > 10) removed++;
-            img.data[i + 3] = 0;
-            continue;
-          }
-        }
-
-        if (!extractColors.length) continue;
-        if (img.data[i + 3] >= 30) continue;
-        if (r < rMin || r > rMax || g < gMin || g > gMax || b < bMin || b > bMax) continue; // 包围盒快速排除
-
-        let matched = false;
-        for (let ci = 0; ci < extractColors.length; ci++) {
-          const c = extractColors[ci];
-          if (RGBMODE) {
-            const st0 = c.set || [];
-            for (let k = 0; k < st0.length; k++) {
-              const d = Math.sqrt((r - st0[k][0]) ** 2 + (g - st0[k][1]) ** 2 + (b - st0[k][2]) ** 2);
-              if (d <= rgbTolNow()) { matched = true; break; }
-            }
-            if (matched) break;
-            continue;
-          }
-          const needsContrast = (c.val || 0) >= 0.72 || c.light || (c.sat || 0) < 0.10;
-          if (bgSum && needsContrast) {
-            // 浅色 / 近中性灰的取色：必须明显比 21×21 邻域平均更暗，
-            // 否则纸底、阴影、正文底色会整片被当成墨（用户看到的"晕染/糊成一片"）
-            const lum = r * 0.299 + g * 0.587 + b * 0.114;
-            if (lum > bgMeanAt(ox, oy) - 8) continue;
-            const hsv2 = HSV();
-            if (Math.abs(hsv2.s - (c.sat || 0)) > 0.10) continue;
-            if (Math.abs(hsv2.v - (c.val || 0)) > 0.12) continue;
-            if (hsv2.s < 0.05 && (c.sat || 0) >= 0.06) continue;
-          }
-          if (c.dark) {
-            const hsv2 = HSV();
-            if (hsv2.v > (c.val || 0) + 0.10) continue;
-            const satPick = c.sat || 0;
-            if (satPick >= 0.25) {
-              if (Math.abs(hsv2.s - satPick) > 0.30) continue;
-              // U67-D04：条目字段是 hue，老代码这里读 c.h（恒为 undefined），
-              // NaN 比较使色相门失效 —— 深色取色会连灰底/签名/邻章一起泛洪。
-              const cHue = (c.hue !== undefined ? c.hue : (c.h || 0));
-              let dh = Math.abs(hsv2.h - cHue);
-              if (dh > 180) dh = 360 - dh;
-              // 深色印泥的色相集中（红章通常 ±10°）；旧值 40° 会把棕灰签名
-              // （色相约 27°、与深红差 35°+）也当成印泥。高饱和深红（如 #350000）
-              // 色相可靠，保留 40°；低饱和深色（如 #341b1f）收紧到 30°。
-              const hueWinDark = satPick >= 0.75 ? 40 : 30;
-              if (dh > hueWinDark) continue;
-            } else if (hsv2.s > satPick + 0.15) {
-              continue;
-            }
-            matched = true; break;
-          }
-          const set = c.set || [];
-          for (let k = 0; k < set.length; k++) {
-            const dr = r - set[k][0], dg = g - set[k][1], db = b - set[k][2];
-            if (dr * dr + dg * dg + db * db <= TOL2) { matched = true; break; }
-          }
-          if (matched) break;
-        }
-        if (matched) {
-          img.data[i] = r; img.data[i + 1] = g; img.data[i + 2] = b;
-          img.data[i + 3] = 255;
-          added++;
-        }
-      }
-    }
-  }
-
-  // 去孤立噪点：扫描件的杂色常以单像素/细点形式出现，3×3 邻域邻居 <2 的直接丢掉
-  if (customs.length) {
-    const W = cur.width, H = cur.height;
-    const a0 = new Uint8Array(W * H);
-    for (let i = 0, j = 3; i < a0.length; i++, j += 4) a0[i] = img.data[j] > 40 ? 1 : 0;
-    for (let y = 1; y < H - 1; y++) {
-      for (let x = 1; x < W - 1; x++) {
-        const p0 = y * W + x;
-        if (!a0[p0]) continue;
-        const n = a0[p0 - 1] + a0[p0 + 1] + a0[p0 - W] + a0[p0 + W] + a0[p0 - W - 1] + a0[p0 - W + 1] + a0[p0 + W - 1] + a0[p0 + W + 1];
-        if (n < 2) { img.data[p0 * 4 + 3] = 0; removed++; }
-      }
-    }
-  }
-
-  const enh = state.ink[target].enhance || { auto: true, factor: 1 };
-  let enhFactor = enh.auto ? computeAutoEnhance(cur) : (enh.factor || 1);
-  // 手工/自动淡章的提取本身就靠"低 alpha 笔画"堆出来：直接放大 alpha 会把边缘糊成一片"晕染"。
-  // 处理：浅色取色时把增强上限压到 1.25，并先切掉极淡的一圈，只留真正的笔画。
-  const lightCustom = customs.some(c => !c.exclude && ((c.val || 0) >= 0.72 || c.light));
-  if (lightCustom && enh.auto) enhFactor = Math.min(enhFactor, 1.25);
-  applyEnhance(img, enhFactor, lightCustom ? 0.28 : 0);
-  st.enhanceFactor = enhFactor;
+  // 去网点：基础提取路径同样生效（v3.6.38 之前只对手工取色后的结果起作用，没点过颜色时开关是空操作）
+  const removed = inkMApplyMorph(img, OUT, state.ink[target]);
   curCtx.putImageData(img, 0, 0);
   // U17：圆章校正（椭圆 → 正圆），对齐与比对都基于校正后的结果
   let dw = null;
   try {
     const t0 = performance.now();
     // 手动定了圆：不再自动校正（两次变形叠加只会更歪），直接按圆裁切
-    // 手工取过颜色 = 用户已经在按需修，且原图多为正圆：不再自动二次变形，避免"提取后反而不圆"
-    const manualInk = customs && customs.length > 0;
-    if (!dw && !st.circleLock && !manualInk) dw = dewarpExtracted(target, cur);
+    if (!st.circleLock) dw = dewarpExtracted(target, cur);
     probe(`warp ${dw ? 'ok ' + (+dw.ell.ratio).toFixed(3) : 'null'} ${Math.round(performance.now() - t0)}ms`);
   } catch (e) {
     probe(`warp THROW ${String(e && e.message || e)}`);
@@ -8787,13 +8367,16 @@ function recomputeExtracted(target) {
   if (st.circleLock) {
     try { finalCanvas = circleCropCanvas(finalCanvas, st.circleLock); } catch (e) {}
   }
-  st.extracted = finalCanvas;
+  // 颜色加深（只看观感）：墨色归一，不改 alpha；判定用 rawExtracted，与档位无关
+  st.rawExtracted = finalCanvas;
+  const lam = inkDeepenLevel(target);
+  st.enhanceLevel = lam;
+  st.extracted = lam > 0 ? inkDeepenCanvas(finalCanvas, inkPaperOf(st) || [252, 251, 251], lam) : finalCanvas;
   st.warpInfo = dw ? { ratio: dw.ell.ratio, a: dw.ell.a, b: dw.ell.b } : null;
   st.inkSpec = activeInkSpec(target);
   st._sig = (st._sig || 0) + 1;
   st._inkHits = {};
-  excludeColors.forEach((c, i) => { if (c.hex) st._inkHits[c.hex] = hitCounts[i] || 0; });
-  st._lastDelta = { added, removed };
+  st._lastDelta = { added: 0, removed };
   scheduleOvHints();
   return st._lastDelta;
 }
@@ -9479,9 +9062,9 @@ function ovHitHandle(clientX, clientY) {
 }
 
 function ovSetMode(mode) {
-  try { window.__ovSyncMatch && window.__ovSyncMatch(); } catch (e) {}
   try { window.__ovSyncTol && window.__ovSyncTol(); } catch (e) {}
   try { window.__ovSyncMorph && window.__ovSyncMorph(); } catch (e) {}
+  try { syncManualUi(); } catch (e) {}
   OV.mode = mode;
   const el = OV.el || document.getElementById('origin-viewer');
   if (el) el.dataset.mode = mode;
@@ -9737,7 +9320,6 @@ function openOriginViewer(target, mode, exclude) {
   // 打开/切换目标时同步该印章自己的取色配置到面板（v3.6.36：设置按印章分离）
   try { window.__ovSyncTol && window.__ovSyncTol(); } catch (e) {}
   try { window.__ovSyncMorph && window.__ovSyncMorph(); } catch (e) {}
-  try { window.__ovSyncMatch && window.__ovSyncMatch(); } catch (e) {}
   try { syncManualUi(); } catch (e) {}
   ovSetMode(mode || 'browse');
   requestAnimationFrame(() => {
@@ -9748,36 +9330,6 @@ function openOriginViewer(target, mode, exclude) {
     if (OV.updateZoom) OV.updateZoom();
   });
 }
-
-function syncEnh() {
-  const ink = state.ink[OV.target] || {};
-  const enh = ink.enhance || { auto: true, factor: 1 };
-  const auto = document.getElementById('ov-enh-auto');
-  const thr = document.getElementById('ov-enh-thr');
-  const val = document.getElementById('ov-enh-val');
-  if (auto) auto.checked = !!enh.auto;
-  if (thr) { thr.value = enh.factor || 1; thr.disabled = !!enh.auto; }
-  if (val) val.textContent = enh.auto ? '自动' : (Number(enh.factor || 1).toFixed(1) + '×');
-}
-
-// 取色范围/记住配色的 UI 同步（v3.6.35：旧的「纯手工/空白」复选框已由范围单选替代）
-function bindManualToggle() {
-  syncManualUi();
-}
-
-function applyEnhFromViewer() {
-  const ink = state.ink[OV.target];
-  if (!ink) return;
-  const auto = document.getElementById('ov-enh-auto');
-  const thr = document.getElementById('ov-enh-thr');
-  ink.enhance = { auto: !!(auto && auto.checked), factor: thr ? Number(thr.value) : 1 };
-  const val = document.getElementById('ov-enh-val');
-  if (val) val.textContent = ink.enhance.auto ? '自动' : (ink.enhance.factor.toFixed(1) + '×');
-  if (thr) thr.disabled = ink.enhance.auto;
-  applyInkSelection(OV.target);
-  setTimeout(() => { if (ovIsOpen()) ovDraw(); }, 320);
-}
-window.__ovSyncEnh = function () { try { syncEnh(); } catch (e) {} try { bindManualToggle(); } catch (e) {} };
 
 // 查看器底部：已选颜色列表（可开关、可删除）
   // 取色标记：在图上画出每次取样的位置（提取=实心圆，排除=空心圆 + 斜杠）
@@ -10144,7 +9696,7 @@ function ovPickAt(clientX, clientY, exclude) {
       OV.pickPaper = pickPaper;
     });
   }
-  // 范围单选：切“只用我点的颜色”时自动开启纯手工+空白（旧分发逻辑依赖这两个键）
+  // 范围单选：切到「只用我点的颜色」＝忽略自动提取，只按点过的颜色出图（v3.6.36：只作用于当前这枚章）
   document.querySelectorAll('#ov-base-group input[name=ov-base]').forEach((r) => {
     if (r._bound) return;
     r._bound = true;
@@ -10163,99 +9715,45 @@ function ovPickAt(clientX, clientY, exclude) {
         : '：自动提取 + 我点的颜色（另一枚印章的取色设置不受影响）'));
     });
   });
-  // 记住配色
-  const remCb = document.getElementById('ov-remember');
-  if (remCb && !remCb._bound) {
-    remCb._bound = true;
-    remCb.checked = rememberColorsOn();
-    remCb.addEventListener('change', () => {
-      setRememberColors(remCb.checked);
-      showStatus(remCb.checked
-        ? '记住配色：开 —— 换图片沿用这次的配色与参数'
-        : '记住配色：关 —— 每张图重新取色');
-    });
-  }
-  // 高级抽屉
-  const advBox = document.getElementById('ov-adv');
-  const advBtn = document.getElementById('ov-adv-toggle');
-  if (advBtn && advBox && !advBtn._bound) {
-    advBtn._bound = true;
-    advBtn.addEventListener('click', () => {
-      const show = advBox.hidden;
-      advBox.hidden = !show;
-      advBtn.classList.toggle('active', show);
-      advBtn.setAttribute('aria-expanded', String(show));
-    });
-    document.addEventListener('click', (e) => {
-      if (advBox.hidden) return;
-      if (advBox.contains(e.target) || advBtn.contains(e.target)) return;
-      advBox.hidden = true; advBtn.classList.remove('active');
-    });
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !advBox.hidden) { advBox.hidden = true; advBtn.classList.remove('active'); } });
-  }
+  // 浓度下限（墨量分解的 floor）：提取与剔除同时生效
   const tolInput = document.getElementById('ov-tol');
   const tolVal = document.getElementById('ov-tol-val');
   const syncTol = () => {
     const inkNow = state.ink[OV.target] || {};
-    const inkMode = inkMatchMode() === 'ink';
-    const v = Math.round((inkMode ? (inkNow.floor || INK_M_FLOOR) : (inkNow.pickTol || 0.14)) * 100);
+    const v = Math.round((inkNow.floor || INK_M_FLOOR) * 100);
     tolInput.value = String(v);
     tolVal.textContent = v + '%';
-    const wrap = document.getElementById('ov-tol-wrap');
-    if (wrap) wrap.title = inkMode
-      ? '浓度下限：笔画比纸底“浓”到多少才算墨。调大 → 更干净（淡笔画会被舍去）；调小 → 抓得更全（纸底噪点可能浮现）。提取与剔除同时生效'
-      : '剔除容差：越大越能把相邻的深浅笔画一起去掉';
   };
   window.__ovSyncTol = syncTol;
 
-  // 匹配方式：色相 / 精确RGB（全局设置，切换后两枚章都重算）
-  const matchSel = document.getElementById('ov-match');
-  const syncMatch = () => { if (matchSel) matchSel.value = inkMatchMode(OV.target); };
-  window.__ovSyncMatch = syncMatch;
-  if (matchSel && !matchSel._bound) {
-    matchSel._bound = true;
-    syncMatch();
-    matchSel.addEventListener('change', () => {
-      // v3.6.36：匹配方式按印章独立 —— 只重算当前编辑的这枚章
-      setInkMatchMode(matchSel.value, OV.target);
-      const stNow = state[OV.target];
-      if (stNow && stNow.original) { stNow._baseKey = null; recomputeExtracted(OV.target); }
-      try { ovRenderColors(); ovDraw(); } catch (e) {}
-      const stampName = OV.target === 'ref' ? '参考章' : '待验章';
-      showStatus(stampName + (matchSel.value === 'rgb'
-        ? ' 匹配方式：精确RGB —— 只保留/剔除与所选颜色相近（±' + Math.round((state.ink[OV.target] && state.ink[OV.target].pickTol || 0.14) * 120) + '）的像素'
-        : ' 匹配方式：色相 —— 按色相+彩度抓相邻深浅，适合扫描件'));
-    });
-  }
-
-  // 颜色加深（原墨色面板里的"颜色增强"，移到取色界面）
-  const enhAuto = document.getElementById('ov-enh-auto');
-  const enhThr = document.getElementById('ov-enh-thr');
-  const enhVal = document.getElementById('ov-enh-val');
+  // 颜色加深（v3.6.38：修提取工具栏，按印章独立，关 / 轻 / 中 / 强；只影响观感，不改判定）
+  const enhSel = document.getElementById('ov-enh');
   const syncEnh = () => {
-    const inkNow = state.ink[OV.target] || {};
-    const enh = inkNow.enhance || (inkNow.enhance = { auto: true, factor: 1 });
-    const eff = state[OV.target].enhanceFactor || (enh.auto ? computeAutoEnhance(state[OV.target].extracted || null) : enh.factor) || 1;
-    if (enhAuto) enhAuto.checked = !!enh.auto;
-    if (enhThr) {
-      enhThr.disabled = !!enh.auto;
-      enhThr.value = String(Math.max(1, Math.min(3, enh.auto ? Math.round(eff * 10) / 10 : enh.factor)));
-    }
-    if (enhVal) enhVal.textContent = enh.auto ? ('自动 ' + (Math.round(eff * 10) / 10) + '×') : (Number(enh.factor).toFixed(1) + '×');
+    if (!enhSel) return;
+    enhSel.value = String(inkDeepenLevel(OV.target));
   };
   window.__ovSyncEnh = syncEnh;
-  const applyEnhFromViewer = () => {
-    clearTimeout(_inkTimers[OV.target]);
-    _inkTimers[OV.target] = setTimeout(() => {
-      const d = recomputeExtracted(OV.target);
-      drawExtractedPreview(OV.target, state[OV.target].extracted);
-      render();
-      if (ovIsOpen()) ovDraw();
-      syncEnh();
-      try { bindManualToggle(); } catch (e) {}
-      showStatus(`${stampLabel(OV.target)}颜色加深已更新（增强 ${(state[OV.target].enhanceFactor || 1).toFixed(2)}×）`);
-    }, 200);
-  };
+  if (enhSel && !enhSel._bound) {
+    enhSel._bound = true;
+    enhSel.addEventListener('change', () => {
+      const inkNow = state.ink[OV.target];
+      const lv = Math.max(0, Math.min(1, Number(enhSel.value) || 0));
+      inkNow.enhance = { level: lv };
+      clearTimeout(_inkTimers[OV.target]);
+      _inkTimers[OV.target] = setTimeout(() => {
+        recomputeExtracted(OV.target);
+        drawExtractedPreview(OV.target, state[OV.target].extracted);
+        render();
+        if (ovIsOpen()) ovDraw();
+        syncEnh();
+        const name = stampLabel(OV.target);
+        const label = lv === 0 ? '关' : (lv <= 0.4 ? '轻' : (lv <= 0.75 ? '中' : '强'));
+        showStatus(lv === 0
+          ? `${name}颜色加深：关（保持提取原样）`
+          : `${name}颜色加深：${label} —— 只影响观感，判定不受影响`);
+      }, 200);
+    });
+  }
   const morphSel = document.getElementById('ov-morph');
   const morphLevelOf = (inkNow) => (inkNow && inkNow.morphLevel != null) ? inkNow.morphLevel : ((inkNow && inkNow.morph) ? 2 : 0);
   const syncMorph = () => {
@@ -10274,32 +9772,11 @@ function ovPickAt(clientX, clientY, exclude) {
       setTimeout(() => { if (ovIsOpen()) ovDraw(); }, 320);
     });
   }
-  if (enhAuto) enhAuto.addEventListener('change', () => {
-    const inkNow = state.ink[OV.target];
-    if (!inkNow.enhance) inkNow.enhance = { auto: true, factor: 1 };
-    inkNow.enhance.auto = enhAuto.checked;
-    if (!enhAuto.checked) {
-      // 从自动值起步，避免松开自动后突然跳回 1.0
-      inkNow.enhance.factor = Math.max(1, Math.min(3, Math.round((state[OV.target].enhanceFactor || 1) * 10) / 10));
-    }
-    syncEnh();
-    applyEnhFromViewer();
-  });
-  if (enhThr) enhThr.addEventListener('input', () => {
-    const inkNow = state.ink[OV.target];
-    if (!inkNow.enhance) inkNow.enhance = { auto: false, factor: 1 };
-    inkNow.enhance.auto = false;
-    inkNow.enhance.factor = Number(enhThr.value);
-    if (enhVal) enhVal.textContent = Number(enhThr.value).toFixed(1) + '×';
-    applyEnhFromViewer();
-  });
   tolInput.addEventListener('input', () => {
-    const inkMode = inkMatchMode() === 'ink';
     const v = Math.max(15, Math.min(65, parseInt(tolInput.value, 10) || 30));
     tolVal.textContent = v + '%';
     if (!state.ink[OV.target]) return;
-    if (inkMode) state.ink[OV.target].floor = v / 100;
-    else state.ink[OV.target].pickTol = v / 100;
+    state.ink[OV.target].floor = v / 100;
     // 已有任何手工色就重算：下限对"提取"同样生效，不能只在有排除色时才刷新
     if (state.ink[OV.target].customs.some(c => c.on)) {
       clearTimeout(_inkTimers[OV.target]);
@@ -10308,9 +9785,7 @@ function ovPickAt(clientX, clientY, exclude) {
         drawExtractedPreview(OV.target, state[OV.target].extracted);
         render();
         if (ovIsOpen()) ovDraw();
-        showStatus(inkMode
-          ? `${stampLabel(OV.target)}浓度下限 ${v}% —— 新增 ${d.added} 像素 · 剔除 ${d.removed} 像素`
-          : `${stampLabel(OV.target)}剔除容差 ${v}% —— 本次剔除 ${d.removed} 像素`);
+        showStatus(`${stampLabel(OV.target)}浓度下限 ${v}% —— 新增 ${d.added} 像素 · 剔除 ${d.removed} 像素`);
       }, 180);
     }
   });
@@ -10972,7 +10447,7 @@ function removeStamp(target) {
   cancelStampOCR(target);
   resetAlignment();
 
-  state[target] = { original: null, extracted: null, baseExtracted: null, _baseKey: null, _baseOriginal: null, _origData: null, _detectData: null, _detectSrc: null, _aiBase: false, _regionLocked: false,
+  state[target] = { original: null, extracted: null, rawExtracted: null, baseExtracted: null, _baseKey: null, _baseOriginal: null, _origData: null, _detectData: null, _detectSrc: null, _aiBase: false, _regionLocked: false,
                     circular: false, bbox: null, candidates: null, candidateIndex: 0, inkSpec: null, corners: null,
                     rotate: 0, scaleX: 100, scaleY: 100, offsetX: 0, offsetY: 0,
                     _sig: (state[target]._sig || 0) + 1, _savedSig: null, ocrResult: null };
@@ -11078,7 +10553,7 @@ async function clearAllComparison() {
     st.inkSpec = null;
     st.corners = null;
     st.ocrResult = null;
-    st.enhanceFactor = 1;
+    st.enhanceLevel = 0;
     st.circleLock = null;
     st.circleCanvas = null;
     st.warpInfo = null;
@@ -11099,12 +10574,7 @@ async function clearAllComparison() {
       extCanvas.getContext('2d').clearRect(0, 0, extCanvas.width, extCanvas.height);
       extCanvas.style.width = ''; extCanvas.style.height = '';
     }
-    // 纯手工模式的配色是"设置"而不是"本次比对的数据"：清空时保留
-    const keepInk = rememberColorsOn()
-      ? { customs: (state.ink[t].customs || []), pickTol: state.ink[t].pickTol, matchMode: state.ink[t].matchMode }
-      : { customs: [] };
-    state.ink[t] = { presets: ['red'], customs: keepInk.customs, grayThreshold: GRAY_DEFAULT_THRESHOLD, enhance: { auto: true, factor: 1 } };
-    if (keepInk.pickTol !== undefined) state.ink[t].pickTol = keepInk.pickTol;
+    state.ink[t] = { presets: ['red'], customs: [], grayThreshold: GRAY_DEFAULT_THRESHOLD, enhance: { level: 0 } };
     renderInkPanel(t);
   });
 
@@ -12078,8 +11548,25 @@ function computeStampDiff() {
   ].join('|');
   if (_diffCache.key === key) return _diffCache;
 
-  const refData = renderStampToSize(r, s, stampSize).getContext('2d').getImageData(0, 0, s, s);
-  const testData = renderStampToSize(t, s, stampSize).getContext('2d').getImageData(0, 0, s, s);
+  // 判定一律在「墨色归一」之后计算（v3.6.38，方案A）：同一枚章印得深还是浅，不能左右结论。
+  // 与界面「颜色加深」档位无关 —— 那只影响观感；色相不同仍会计入差异（标准墨色保留各自色相）。
+  // 归一结果按 _sig 缓存：只在提取结果变化时算一次，拖动/旋转的每帧渲染不受影响
+  const normOf = (sto) => {
+    const raw = sto.rawExtracted || sto.extracted;   // 未加深的那份，显示档位不影响判定
+    if (!raw) return raw;
+    if (sto._normCanvas && sto._normSig === (sto._sig || 0) && sto._normSrc === raw) return sto._normCanvas;
+    const nc = document.createElement('canvas');
+    nc.width = raw.width; nc.height = raw.height;
+    const ng = nc.getContext('2d');
+    ng.drawImage(raw, 0, 0);
+    const nim = ng.getImageData(0, 0, nc.width, nc.height);
+    inkNormalizeInk(nim, sto._inkPaper || inkPaperOf(sto) || [252, 251, 251], 1, 'compare');
+    ng.putImageData(nim, 0, 0);
+    sto._normCanvas = nc; sto._normSig = sto._sig || 0; sto._normSrc = raw;
+    return nc;
+  };
+  const refData = renderStampToSize(Object.assign({}, r, { extracted: normOf(r) }), s, stampSize).getContext('2d').getImageData(0, 0, s, s);
+  const testData = renderStampToSize(Object.assign({}, t, { extracted: normOf(t) }), s, stampSize).getContext('2d').getImageData(0, 0, s, s);
 
   const diffCanvas = document.createElement('canvas');
   diffCanvas.width = s; diffCanvas.height = s;
@@ -15141,8 +14628,8 @@ statusBar.classList.add('visible');
 | 灰底扫描件，字边一圈深、字心发灰（晕染） | 工具栏「优化提取·开」 | 改按"深×艳"取墨，抑制边缘环；比完记得关回去 |
 | 淡章、残章，笔画细、提出来断断续续 | 「优化提取·关」+ 取色 | 默认关就是为这种章；开着反而把淡笔画切碎 |
 | 蓝/紫/黑/灰章，或多种颜色混盖 | 原图 → `💧 点选取色` | 每个颜色点一处，深浅各取一次 |
-| 背景表格线、签名、正文被一起提进来 | 取色面板 `⊘ 排除` 后点它 | 排除优先于提取；「剔除容差」调小更精准 |
-| 必须和某个具体色值严格一致（专色、防伪油墨） | 查看器底部「匹配 → 精确RGB」 | 只认容差内的欧氏距离；色相模式会把相近深浅一起抓 |
+| 背景表格线、签名、正文被一起提进来 | 取色面板 `⊘ 排除` 后点它 | 排除优先于提取；「浓度下限」调大更干净 |
+| 淡章看不清、想把墨色提正 | 取色面板「颜色加深：轻/中/强」 | 按印章独立，只影响观感；判定始终按墨色归一后的图比较，与档位无关 |
 | 盖章压扁、拍歪，章呈椭圆 | 工具栏「圆章校正·开」（默认开） | 拟合长短轴拉回正圆；淡墨或残章会自动跳过，不会拧出波纹 |
 | 只要章的某一块（避开正文压字、章外有签名表格） | 原图 → `◯ 圆形裁切` | 椭圆骨架 + 16 个控制点，拖任一点只动它自己；右侧实时预览，应用后按边界归一成正圆 |
 | 差一点点对不上 | 滚轮旋转 + 滑块微调 + 「差异高亮」 | 画布内滚轮＝旋转，`Ctrl/⌘`+滚轮＝缩放 |
@@ -15152,17 +14639,28 @@ statusBar.classList.add('visible');
 
 按顺序加码，前一级够用就停：
 
-1. **先调容差**：取色面板的「剔除容差」往小调，往往比反复取色更有效。
+1. **先调浓度下限**：取色面板的「浓度下限」往大调，往往比反复取色更有效（调小则抓得更全）。
 2. **再排除污染**：点「⊘ 排除」，去点背景线、签名、正文黑字——排除优先于提取。
 3. **补取缺的墨**：章有深浅两段色，就分别点取深、浅两处；一次点不准就多点两三处。
-4. **换匹配方式**：颜色杂乱时切「精确RGB」，只认你点的那个色值。
-5. **还不行就圈定范围**：用「圆形裁切」或「框选区域」把正文压字切掉，再提取。
+4. **还不行就圈定范围**：用「圆形裁切」或「框选区域」把正文压字切掉，再提取。
 
-> 小贴士：取完色用「颜色加深」把淡墨提亮一档再比对，能明显改善浅章的相似度；但别开过头，笔画会糊成一片。
+> 小贴士：淡章看不清就开一点「颜色加深」（按印章独立，轻/中/强）；它只改观感，判定按墨色归一后的图算，不会因为"看起来浅"就被判不一致。
 
 ## 四、取色技巧
 
-- **点笔画中段，不要点边缘**：边缘是过渡色，会把一圈抗锯齿像素一起取进去（这也是晕染的来源）。
+### 墨量分解（3.6.32 起的默认匹配方式）
+
+取色不再用"颜色范围"判断墨迹，而是把每个像素拆成 **几分纸 + 几分墨**（像素 ≈ 纸底色 + 浓度 ×(墨色 − 纸底色)）：
+
+- **所见即所得**：点下去用的就是放大镜里显示的那个像素，不再到周围挑"最像墨"的颜色。点哪儿就是哪儿。
+- **浓淡自动归一**：同一笔画的渐变（深芯、浅边、扫描晕染）都落在同一条"纸→墨"线上，只是浓度不同 —— 淡笔画不会丢，纸底不会被当成墨。这是"调大糊、调小丢"的根治。
+- **纸底自动估计**：按"全图主导的亮色 + 局部光照"估计纸底；纸面深浅不均、或章外有别的颜色时也不会带偏。
+  - 判定偏亮/偏暗导致吃纸或吃墨时，点工具条上的 **「🖱 取纸底」**，再到纸面上点一下即可手动指定（颜色条里会出现"纸底"标记，点 × 恢复自动）。
+- **「浓度下限」滑杆**（原"剔除容差"）：笔画比纸底"浓"到多少才算墨。**调大更干净**（淡笔画会被舍去）、**调小抓得更全**（纸底噪点可能浮现）。提取与剔除同时生效，默认 30% 适合大多数单据。
+- **排除色同样按浓度**：把要删的颜色当作"另一种墨"一起分解，印章墨与它重叠处按比例分开 —— 不会"剔一个色、带走一片"。
+- **「去网点」（弱/强）**：**弱**只清掉孤立颗粒（8 邻域里没有相邻墨点的单点），笔画和细线完全不受影响，可放心常开；**强**用形态学开运算压掉更密的网点，细笔画会变细甚至断，只在满底网点很脏时临时用，用完看一眼再决定。
+- **自动提取只留"确实有墨"的部分**：预设色带往往会把纸底整片泛洪进来（实测这类图里 80% 的泛洪像素浓度低于 0.1），3.6.32 起这些纸底像素不再保留，所以取色后不会整片糊住。
+
 - **同一种墨点 2–3 处**：扫描件同一枚章的墨色有深浅差，多点几处比调容差更稳。
 - **深浅各取一次**：深色笔画 + 浅色笔画各一个色块，覆盖最完整。
 - **取错了直接改用途**：同一个颜色再点一次会切换「提取 / 排除」，以最后一次为准，不用删了重加。
@@ -15178,33 +14676,26 @@ statusBar.classList.add('visible');
 - 只想裁掉章外杂物、章本身是正圆时，直接拖出椭圆、四个轴端手柄贴边即可，不必动控制点。
 - 裁完如果还想调颜色，关掉查看器后用「点选取色」继续，两者互不覆盖。
 
-### 纯手工模式（只要颜色，不要算法）
+### 取色设置按印章独立（3.6.36）
 
-查看器底部有「**纯手工**」开关。打开后：
+**参考章与待验章的取色设置完全独立**：提取范围、浓度下限、去网点、纸底色、颜色加深档位 —— 改一枚只影响一枚，另一枚的设置与结果不变。顶部「参考章 / 待验章」切换后，面板会自动显示该印章自己的配置。
 
-- **只按你选的 RGB 说话**：选中的颜色保留、标成排除的颜色删掉、**没选中的一律删掉**；不再跑色相、局部背景、墨迹评分、颜色加深这些判断。
-- **配置会记住**：开关状态和配色存本机，换图、清空比对、重开 App 都还是上次那一套。
-- **适合**：自动提取怎么调都不满意、或者你要的是"精确复刻某几个色阶"而不是"像章就算"。
-- **代价**：一次取色只覆盖很窄的颜色带。要"一次剔干净"，把「剔除容差」往右拉：约 40% 能带走同族大部分的深浅（实测同一张图从 1.4k 像素涨到 15k），80% 基本等于清空；也可以分几次点深、中、浅三处。
-- 容差在纯手工下的含义很直白：**每个通道允许多大偏差**（盒式判定），不再受色相/彩度门控影响。
+### 提取范围（自动提取 + 我点的颜色 / 只用我点的颜色）
 
-### 空白模式（从零画出来）
+取色面板顶部有**范围单选**（3.6.35 起，取代旧的「纯手工/空白」开关）：
 
-纯手工旁边还有「**空白**」开关（要先开纯手工）。打开后：
+- **自动提取 + 我点的颜色**（默认）：保留自动提取的笔画，再按我点的颜色增删。日常用这个。
+- **只用我点的颜色**：忽略自动提取，只保留点过的颜色画出的印章。适合底色杂乱、正文压章、彩色背景 —— 自动管线怎么调都带杂物时切这个，最干净。
 
-- **不做任何自动取色**：一进查看器，提取结果是全空的，没有任何红章预设、没有自动检测。
-- **全靠手工取色画**：在原图上点几处笔画颜色，选中的像素就留下来，没选中的一律不在。
-- **适合**：底色杂乱、正文压章、扫描彩色背景——自动管线怎么调都带进来一堆杂物时，用空白模式最干净。
-- **代价**：要自己点 5–15 处颜色（深、中、浅 + 各字颜色），耗时多于自动。
-
-小贴士：纯手工时「匹配」「颜色加深」会置灰（这几项在该模式下不参与计算），关掉开关即恢复。空白模式的开关与配色同样会记住，下次打开沿上次的设置。
+工具栏第三层还有：
+- **颜色加深**（按印章独立）：**关 / 轻 / 中 / 强**。把淡章偏粉、偏浅的墨色按「纸→墨」的墨量归一，提正成标准墨色；本来就浓的章基本不变。**只影响观感** —— 判定始终按墨色归一后的图比较，与档位无关。
+- 3.6.38 起取消了「⚙ 高级」抽屉：旧的「色相 / 精确RGB」匹配方式（属于早期取色不准的根源）与「记住配色」都已移除。
 
 ### 剔除技巧（把正文、背景、签名清掉）
 
-- **先看匹配模式**：默认「色相」适合剔掉"同类但深浅不一"的一整片（比如浅粉底纹）；只想剔掉某个精确色（防伪油墨、印刷网点）就切「**精确RGB**」。
-- **容差就是"剔多少"**：色相模式下 4% ≈ ±8° 色相窗，40% ≈ ±22°；精确RGB 下容差按颜色距离放大（39% ≈ 46.8）。**先小后大**，一点一点加，别一上来拉满——拉满等于把整枚章一起剔掉。
-- **点重复色不会白点**：同一个颜色再点一次，会按**当前容差和当前匹配模式**重新算一遍，状态栏直接告诉你「该色命中 N 像素」——所以"调完容差再点同色"就是最快的调参方式。
-- **命中 0 像素说明这个色不存在**：状态栏会说「未命中任何像素」，换一处笔画取色，或换匹配模式；这时别继续加同一个色。
+- **浓度下限就是"剔多少"**：排除色同样按浓度分解 —— 下限越高，只有比纸底更浓的像素才算墨，浅底纹、浅灰噪点会被一起舍去。**先小后大**，一点一点加。
+- **点重复色不会白点**：同一个颜色再点一次，会按当前设置重新算一遍，状态栏直接告诉你「该色命中 N 像素」——所以"调完下限再点同色"就是最快的调参方式。
+- **命中 0 像素说明这个色不存在**：状态栏会说「未命中任何像素」，换一处笔画取色，或把「浓度下限」调小；这时别继续加同一个色。
 - **排除优先于提取**：同一像素既满足提取又满足排除时，按排除处理。所以别把章的主色加进排除列表。
 - **剔不干净的分层来**：先剔最大片的底色 → 再剔正文黑字 → 最后剔签名；每剔一层看一眼提取结果，避免叠加过头。
 - **剔错了用「停用」而不是删**：chip 上点「停用」暂时不起作用，保留色值方便再调；删掉就得重新取色。
@@ -15225,6 +14716,8 @@ statusBar.classList.add('visible');
 - **先自动、再手调**：`⚡ 自动对齐` 会先找最优旋转/缩放/平移；手调只做最后 ±2° 的微调。
 - **叠加 / 滑块 / 并排**：叠加看整体重合，滑块左右拉看细节，并排看两枚章各自的边缘。
 - **差异高亮**：红/绿分别表示"只有这枚有"的墨迹，集中在边缘说明是扫描噪声，成片错位说明真的不一致。
+- **相似度按墨色归一后计算（3.6.38）**：同一枚章印得深、印得浅，或者一枚清晰一枚发淡，都不再因此被判「不一致」；色相不同（红对蓝）仍会照常计入差异。界面上的「颜色加深」只改观感，不参与判定。
+- **注意**：判定对**错位很敏感** —— 同图只要平移 1–2 像素，相似度就会明显下滑。自动对齐后用滚轮/滑块再核一下外圈是否严丝合缝，必要时手动微调。」
 - **三项指标**（缺数据显示「—」）：
 - **文字**：两枚章的机构名相似度，同一枚章应接近 100%，不同章通常掉到 30% 以下。
 - **几何**：椭圆轴比与外形一致性，用来判断是不是"同一个章型"；不同章常见 0%。
@@ -15265,14 +14758,15 @@ statusBar.classList.add('visible');
 
 | 症状 | 三步处置 |
 |---|---|
-| 提出来只有外轮廓、字心发空 | 开「优化提取」→ 仍空就用取色补一处深色 → 还不行切精确RGB |
-| 提出来带了一圈正文/表格线 | 用「⊘ 排除」点它 → 剔除容差调小 → 再不行用圆形裁切圈定 |
+| 提出来只有外轮廓、字心发空 | 开「优化提取」→ 仍空就用取色补一处深色 → 把「浓度下限」调小 |
+| 提出来带了一圈正文/表格线 | 用「⊘ 排除」点它 → 浓度下限调大 → 再不行用圆形裁切圈定 |
 | 取色后图里冒出另一枚章 | 说明取到了背景色，删掉那个颜色；先把正文排除再取色 |
 | 剔除之后颜色加不上 | 检查是不是剔到了笔画主色（列表里带红色圆点的），删掉那条再提取 |
 | 章是歪的 / 椭圆的 | 开「圆章校正」→ 关掉看是否更差 → 用圆形裁切手动圈正 |
 | 相似度只有个位数 | 检查两枚章是不是同一枚、有没有对齐；看差异高亮是不是整体错位 |
 | AI 一直失败 | 看面板写的原因 → 换「文本解析」→ 检查 key 与模型名是否匹配 |
-| 取色时鼠标发飘 | 关掉「差异高亮」和「颜色加深」再取色，取完再开 |
+| 淡章看起来太浅 | 取色面板「颜色加深」选轻/中/强（只改观感，不改判定） |
+| 两枚章一深一浅，怕被误判 | 不用处理：相似度按墨色归一后计算，深浅不影响结论 |
 | 存库后日期显示「—」 | 文件没有创建时间，属于正常兜底；不影响载入比对 |
 | 圆形裁切右侧和左边边界对不上 | 3.6.28 已按边界径向归一；若仍不一致，确认是不是把控制点拖出了图片范围，或先点空白重画一次 |
 | 圆形裁切后章边还有一圈白 | 边界比章环大了一点：把控制点往里收 2–3px 再应用；或直接拖椭圆手柄贴边 |
