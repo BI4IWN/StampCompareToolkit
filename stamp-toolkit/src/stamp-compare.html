@@ -5,7 +5,7 @@
 <meta charset="UTF-8">
 <meta http-equiv="Content-Security-Policy" content="default-src * 'unsafe-inline' 'unsafe-eval' data: blob:; worker-src blob: data:; connect-src * data: blob:;">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>印章对比工具 v3.6.38</title>
+<title>印章对比工具 v3.6.39</title>
 <meta name="author" content="李劲松 (BI4IWN)">
 <meta name="description" content="印章对比工具 — 粘贴两张印章图片，自动提取归一化后多模式对比">
 <!-- OCR 由统一启动器 stamp_app.py 提供 (PaddleOCR + HTTP 服务) -->
@@ -4558,7 +4558,7 @@
         <rect x="11.15" y="3.1" width="3.7" height="4.2" fill="#ffffff"/>
         <path d="M8.8 13.6l2.9 3.1 5.4-6" fill="none" stroke="#d92b2b" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
       </svg>
-      <h1 title="印章对比工具 v3.6.38">印章对比工具 <span class="hero-ver" id="hero-ver">v3.6.38</span></h1>
+      <h1 title="印章对比工具 v3.6.39">印章对比工具 <span class="hero-ver" id="hero-ver">v3.6.39</span></h1>
       <div class="header-rec-mode" id="rec-mode-group" role="group" aria-label="识别方式" title="文字提取方式：本地识别（默认）或已配置的 AI 模型">
         <span class="header-rec-label">识别</span>
         <button class="mode-btn active" data-rec="local" aria-pressed="true">本地</button>
@@ -5182,7 +5182,7 @@
    ============================================================ */
 // OCR 服务地址：file:// 直开时无法用相对路径，回退到默认端口 8765
 var OCR_SERVER = location.protocol === 'file:' ? 'http://127.0.0.1:8765' : '';
-const APP_VERSION = '3.6.38';
+const APP_VERSION = '3.6.39';
 
 const state = {
   ref: { original: null, extracted: null, circular: false, rotate: 0, scaleX: 100, scaleY: 100, offsetX: 0, offsetY: 0, corners: null },
@@ -8145,6 +8145,104 @@ function fitStampEllipse(canvasEl) {
     ell.coverage = occ / 72;
   }
   return ell;
+}
+
+// 稳健外圈圆拟合：外缘采样点做代数最小二乘（2x·A + 2y·B + C = x² + y²），
+// 每轮丢掉残差最大的 15%；缺角多时整体最小二乘会被带偏，再补相隔约 1/3 圈的三点定圆做种子（RANSAC 的确定性版本）。
+// 返回 { cx, cy, R, inlier（3% 带宽内的点占比）, coverage（内点覆盖的角度比例） }
+function fitStampRing(canvasEl) {
+  const bp = boundaryPointsOfMask(canvasEl);
+  if (!bp) return null;
+  const pts = bp.pts, n = pts.length;
+  if (n < 24) return null;
+  const lsq = (idx) => {
+    const m = idx.length;
+    if (m < 12) return null;
+    let Sx = 0, Sy = 0, Sxx = 0, Syy = 0, Sxy = 0, Sxz = 0, Syz = 0, Sz = 0;
+    for (const i of idx) {
+      const x = pts[i][0], y = pts[i][1], z = x * x + y * y;
+      Sx += x; Sy += y; Sxx += x * x; Syy += y * y; Sxy += x * y; Sxz += x * z; Syz += y * z; Sz += z;
+    }
+    const a = [[Sxx, Sxy, Sx], [Sxy, Syy, Sy], [Sx, Sy, m]];
+    const det3 = (q) => q[0][0] * (q[1][1] * q[2][2] - q[1][2] * q[2][1]) - q[0][1] * (q[1][0] * q[2][2] - q[1][2] * q[2][0]) + q[0][2] * (q[1][0] * q[2][1] - q[1][1] * q[2][0]);
+    const D = det3(a);
+    if (Math.abs(D) < 1e-9) return null;
+    const swap = (c, v) => a.map((row, i) => row.map((val, j) => (j === c ? v[i] : val)));
+    const v3 = [Sxz, Syz, Sz];
+    const A = det3(swap(0, v3)) / D, B = det3(swap(1, v3)) / D, C = det3(swap(2, v3)) / D;
+    return { cx: A / 2, cy: B / 2, R: Math.sqrt(Math.max(1, C + (A * A + B * B) / 4)) };
+  };
+  const resid = (s, p) => Math.abs(Math.hypot(p[0] - s.cx, p[1] - s.cy) - s.R);
+  const tolOf = (R) => Math.max(2.5, R * 0.03);
+  // 截断迭代；收敛后按固定容差在全体点里重新数内点（中途丢掉的点够近可以回来）
+  const refineFrom = (idx0) => {
+    let keep = idx0, sol = lsq(keep);
+    if (!sol) return null;
+    for (let it = 0; it < 12; it++) {
+      const res = keep.map((i) => resid(sol, pts[i]));
+      const sorted = res.slice().sort((p, q) => p - q);
+      const cut = sorted[Math.floor(sorted.length * 0.85)];
+      const next = keep.filter((i, j) => res[j] <= cut);
+      if (next.length === keep.length || next.length < 12) break;
+      keep = next;
+      sol = lsq(keep);
+      if (!sol) return null;
+    }
+    const tol = tolOf(sol.R);
+    const inl = [];
+    for (let i = 0; i < n; i++) if (resid(sol, pts[i]) <= tol) inl.push(i);
+    let sr = 0;
+    for (const i of inl) sr += resid(sol, pts[i]);
+    return { sol, inl, mr: inl.length ? sr / inl.length : 1e9 };
+  };
+  const cands = [refineFrom(pts.map((_, i) => i))];
+  const circle3 = (a, b, c) => {
+    const d = 2 * (a[0] * (b[1] - c[1]) + b[0] * (c[1] - a[1]) + c[0] * (a[1] - b[1]));
+    if (Math.abs(d) < 1e-6) return null;
+    const a2 = a[0] * a[0] + a[1] * a[1], b2 = b[0] * b[0] + b[1] * b[1], c2 = c[0] * c[0] + c[1] * c[1];
+    const ux = (a2 * (b[1] - c[1]) + b2 * (c[1] - a[1]) + c2 * (a[1] - b[1])) / d;
+    const uy = (a2 * (c[0] - b[0]) + b2 * (a[0] - c[0]) + c2 * (b[0] - a[0])) / d;
+    return { cx: ux, cy: uy, R: Math.hypot(a[0] - ux, a[1] - uy) };
+  };
+  const step = Math.max(1, Math.floor(n / 3));
+  const seen = [];
+  for (let s = 0; s < n; s++) {
+    const c3 = circle3(pts[s], pts[(s + step) % n], pts[(s + 2 * step) % n]);
+    if (!c3 || !(c3.R > 8)) continue;
+    if (seen.some((c) => Math.hypot(c.cx - c3.cx, c.cy - c3.cy) < 2)) continue;
+    seen.push(c3);
+    const tol = tolOf(c3.R);
+    const inl0 = [];
+    for (let i = 0; i < n; i++) if (resid(c3, pts[i]) <= tol) inl0.push(i);
+    if (inl0.length >= Math.max(12, n * 0.4)) cands.push(refineFrom(inl0));
+  }
+  let best = null;
+  for (const c of cands) {
+    if (!c) continue;
+    if (!best || c.inl.length > best.inl.length || (c.inl.length === best.inl.length && c.mr < best.mr)) best = c;
+  }
+  if (!best) return null;
+  const bins = new Uint8Array(72);
+  for (const i of best.inl) {
+    bins[Math.floor(((Math.atan2(pts[i][1] - best.sol.cy, pts[i][0] - best.sol.cx) + Math.PI) / (2 * Math.PI)) * 72) % 72] = 1;
+  }
+  let occ = 0;
+  for (let i = 0; i < 72; i++) occ += bins[i];
+  return { cx: best.sol.cx, cy: best.sol.cy, R: best.sol.R, inlier: best.inl.length / n, coverage: occ / 72 };
+}
+
+// 边界点里有多少落在给定椭圆的 3% 带宽内（圆是椭圆的特例）。
+// 圆拟合的内点占比就是这个口径，椭圆拟合也按同一口径数一遍，两者才可比。
+function boundarySupport(canvasEl, cx, cy, ra, rb, thetaRad) {
+  const bp = boundaryPointsOfMask(canvasEl);
+  if (!bp) return 0;
+  const ct = Math.cos(-(thetaRad || 0)), st = Math.sin(-(thetaRad || 0));
+  let n = 0;
+  for (const p of bp.pts) {
+    const dx = p[0] - cx, dy = p[1] - cy;
+    if (Math.abs(Math.hypot((dx * ct - dy * st) / ra, (dx * st + dy * ct) / rb) - 1) <= 0.03) n++;
+  }
+  return n / bp.pts.length;
 }
 
 // 把椭圆拉伸成正圆，并把外圈半径归一到 canvas 的 45%（居中）：
@@ -11636,11 +11734,14 @@ function renderDiffOverlay(cx, cy, stampSize, scale) {
 
 /* ============================================================
    自动对齐 — BI4IWN · 李劲松
-   算法：墨迹掩膜分析 → 质心平移 + RMS 半径缩放
-        → 角度直方图圆相关定旋转 → IoU 局部精调
+   算法：外缘定圆心（圆 / 椭圆拟合，谁解释的边界点多信谁）
+        → 章面内部穷举定旋转 → 软 IoU 坐标下降精调（亚像素）
+   v3.6.39 重做。此前是"二阶矩椭圆定圆心 + 角度直方图定旋转 + 整数像素精调"：
+   参考章缺 1/4 时圆心偏出 27×67px、旋转近乎随机；带旋转的章还会因归位平移
+   没转回旋转坐标系而整体偏出（转 137° 偏 9px）。
    ============================================================ */
 
-// 分析渲染掩膜：二值掩膜 + 质心 + RMS 半径 + 360 桶角度直方图
+// 分析渲染掩膜：二值掩膜 + 质心 + RMS 半径 + 360 桶角度直方图（直方图只给兜底路径用）
 function analyzeStampMask(canvasEl) {
   const s = canvasEl.width;
   const data = canvasEl.getContext('2d').getImageData(0, 0, s, s).data;
@@ -11677,6 +11778,169 @@ function analyzeStampMask(canvasEl) {
   return { mask, count, cx, cy, rms: Math.sqrt(sumR2 / count), hist, s };
 }
 
+// 分析渲染掩膜后的"形状"：圆心、平均半径（选环带用）、定标半径（算缩放比用）
+function stampShapeOf(canvasEl, A, S) {
+  const ell = fitStampEllipse(canvasEl);
+  const ring = fitStampRing(canvasEl);
+  const ellS = ell ? boundarySupport(canvasEl, ell.cx, ell.cy, ell.a, ell.b, ell.theta) : 0;
+  const ringS = ring ? ring.inlier : 0;
+  // 两者的内点占比口径一致（3% 带宽），谁多信谁；不到 0.3 的说明外缘根本不是圆 / 椭圆（异形章），退回质心
+  if (ring && ringS >= 0.3 && ringS >= ellS) {
+    return { cx: ring.cx, cy: ring.cy, R: ring.R, kR: ring.R, src: 'ring', s: ringS };
+  }
+  if (ell && ellS >= 0.3) {
+    return { cx: ell.cx, cy: ell.cy, R: (ell.a + ell.b) / 2, kR: ell.a, src: 'ell', s: ellS };
+  }
+  return { cx: A.cx, cy: A.cy, R: A.rms || S * 0.4, kR: A.rms || S * 0.4, src: 'centroid', s: 0 };
+}
+
+// 穷举旋转：只取章面内部环带（相对圆心 0.30R–0.88R，避开外圈和中央星徽）的墨点，
+// 每 2° 算一次双向命中率（待验章的点落到参考章墨迹上的比例 + 反向），再按 0.5° 细扫。
+// 坐标约定与渲染一致：world = R(θ)·(k·p + o)，偏移在待验章的旋转坐标系里。
+// 返回按得分排序的局部峰（相隔 ≥ 10°），最多 3 个；点太少或半径不可用时返回 null。
+function searchRotation(refA, testA, refC, testC, Rref, Rtest, k, centroidOffset, S) {
+  if (!(Rref > 8) || !(Rtest > 8)) return null;
+  const dil = (mask) => {
+    const out = new Uint8Array(mask.length);
+    for (let y = 1; y < S - 1; y++) {
+      for (let x = 1; x < S - 1; x++) {
+        const i = y * S + x;
+        if (mask[i] || mask[i - 1] || mask[i + 1] || mask[i - S] || mask[i + S]) out[i] = 1;
+      }
+    }
+    return out;
+  };
+  const interior = (mask, C, R) => {
+    const p = [];
+    for (let y = 0; y < S; y++) {
+      for (let x = 0; x < S; x++) {
+        if (!mask[y * S + x]) continue;
+        const rr = Math.hypot(x - C.x, y - C.y) / R;
+        if (rr < 0.30 || rr > 0.88) continue;
+        p.push(x - S / 2, y - S / 2);
+      }
+    }
+    return p;
+  };
+  const refD = dil(refA.mask), testD = dil(testA.mask);
+  const pRef = interior(refA.mask, refC, Rref), pTest = interior(testA.mask, testC, Rtest);
+  if (pRef.length < 80 || pTest.length < 80) return null;
+  const score = (thDeg) => {
+    const o = centroidOffset(thDeg, k);
+    const rad = thDeg * Math.PI / 180, cos = Math.cos(rad), sin = Math.sin(rad);
+    let hit = 0, n = 0;
+    for (let i = 0; i < pTest.length; i += 2) {
+      const fx = o.x + k * pTest[i], fy = o.y + k * pTest[i + 1];
+      const X = Math.round(S / 2 + cos * fx - sin * fy), Y = Math.round(S / 2 + sin * fx + cos * fy);
+      n++;
+      if (X >= 0 && Y >= 0 && X < S && Y < S && refD[Y * S + X]) hit++;
+    }
+    const t2r = hit / n;
+    hit = 0; n = 0;
+    for (let i = 0; i < pRef.length; i += 2) {
+      const ux = (cos * pRef[i] + sin * pRef[i + 1] - o.x) / k, uy = (-sin * pRef[i] + cos * pRef[i + 1] - o.y) / k;
+      const X = Math.round(S / 2 + ux), Y = Math.round(S / 2 + uy);
+      n++;
+      if (X >= 0 && Y >= 0 && X < S && Y < S && testD[Y * S + X]) hit++;
+    }
+    return 0.5 * (t2r + hit / n);
+  };
+  const coarse = [];
+  for (let d = -180; d < 180; d += 2) coarse.push({ th: d, sc: score(d) });
+  const peaks = [];
+  for (let i = 0; i < coarse.length; i++) {
+    const prev = coarse[(i + coarse.length - 1) % coarse.length], cur = coarse[i], next = coarse[(i + 1) % coarse.length];
+    if (cur.sc < prev.sc || cur.sc < next.sc) continue;
+    if (peaks.some((p) => Math.abs(p.th - cur.th) < 10)) continue;
+    peaks.push({ th: cur.th, sc: cur.sc });
+  }
+  peaks.sort((p, q) => q.sc - p.sc);
+  const top = peaks.slice(0, 3);
+  for (const p of top) {
+    for (let d = p.th - 2; d <= p.th + 2.001; d += 0.5) {
+      const sc = score(d);
+      if (sc > p.sc) { p.sc = sc; p.th = d; }
+    }
+  }
+  return top.length ? top : null;
+}
+
+// 软 IoU 精调：参考章固定不动，待验章按 (θ, k, ox, oy) 重新渲染；只在参考章的外圈环带内比较，
+// 用 alpha 的连续值算 Σmin/Σmax —— 对亚像素位移是平滑的，坐标下降能走到真正的极值。
+// 步长从 1° / 1% / 2px 逐级减半，一直走到 0.05° / 0.05% / 0.125px；每级沿 4 个参数的正负方向试，走到不再变好为止。
+// （同图对齐后偏 0.25px 相似度就掉 3 个点、偏 1px 掉到 61%，所以最后一级不能省）
+const SOFT_COARSE = [[1, 0.01, 2], [0.5, 0.005, 1]];                         // 粗调：前两级
+const SOFT_FINE = [[0.25, 0.0025, 0.5], [0.1, 0.001, 0.25], [0.05, 0.0005, 0.125]];  // 精调：后三级
+// 精调要渲染上百次，画布复用：每步新建画布再读像素要 3ms，复用后 0.5ms
+let _softCanvas = null;
+function refineSoft(refSrc, testSrc, refC, refR, start, S, levels) {
+  if (!_softCanvas || _softCanvas.width !== S) {
+    _softCanvas = document.createElement('canvas');
+    _softCanvas.width = S; _softCanvas.height = S;
+    _softCanvas._g = _softCanvas.getContext('2d', { willReadFrequently: true });
+  }
+  const g = _softCanvas._g;
+  // 参考章此时是基准姿态（无旋转 / 缩放 / 偏移），也用同一块画布出像素：同图才能得到严格相同的 alpha
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.clearRect(0, 0, S, S);
+  g.drawImage(refSrc, 0, 0, S, S);
+  const rd = g.getImageData(0, 0, S, S).data;
+  const idx = [];
+  const aRef = new Float32Array(S * S);
+  for (let y = 0; y < S; y++) {
+    for (let x = 0; x < S; x++) {
+      const i = y * S + x;
+      const rel = Math.hypot(x - refC.x, y - refC.y) / refR;
+      if (rel >= 0.45 && rel <= 1.18) { idx.push(i); aRef[i] = rd[i * 4 + 3] / 255; }
+    }
+  }
+  const score = (th, kk, ox, oy) => {
+    // 变换顺序与 renderStampToSize 一致：平移到中心 → 旋转 → 偏移 → 缩放（这里 unit = 1）
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, S, S);
+    g.translate(S / 2, S / 2);
+    if (th) g.rotate(th * Math.PI / 180);
+    g.translate(ox, oy);
+    g.scale(kk, kk);
+    g.drawImage(testSrc, -S / 2, -S / 2, S, S);
+    const d = g.getImageData(0, 0, S, S).data;
+    let inter = 0, uni = 0;
+    for (let j = 0; j < idx.length; j++) {
+      const i4 = idx[j] * 4;
+      const b = d[i4 + 3] / 255, a = aRef[idx[j]];
+      inter += a < b ? a : b; uni += a > b ? a : b;
+    }
+    return uni > 0 ? inter / uni : 0;
+  };
+  const cur = { th: start.th, k: start.k, x: start.x, y: start.y };
+  let sc = score(cur.th, cur.k, cur.x, cur.y);
+  const startScore = sc;
+  let evals = 1;
+  for (const lv of (levels || SOFT_COARSE.concat(SOFT_FINE))) {
+    // 每级最多走 10 步：圆心只能用质心兜底的章（异形 / 残缺）起点可能偏出十几像素，步数给少了走不到
+    for (let iter = 0; iter < 10; iter++) {
+      let bn = null;
+      for (let c = 0; c < 8; c++) {
+        const v = score(cur.th + (c === 0 ? lv[0] : c === 1 ? -lv[0] : 0),
+                        cur.k + (c === 2 ? lv[1] : c === 3 ? -lv[1] : 0),
+                        cur.x + (c === 4 ? lv[2] : c === 5 ? -lv[2] : 0),
+                        cur.y + (c === 6 ? lv[2] : c === 7 ? -lv[2] : 0));
+        evals++;
+        if (v > sc + 1e-6 && (!bn || v > bn.v)) bn = { v, c };
+      }
+      if (!bn) break;
+      const c = bn.c;
+      cur.th += c === 0 ? lv[0] : c === 1 ? -lv[0] : 0;
+      cur.k += c === 2 ? lv[1] : c === 3 ? -lv[1] : 0;
+      cur.x += c === 4 ? lv[2] : c === 5 ? -lv[2] : 0;
+      cur.y += c === 6 ? lv[2] : c === 7 ? -lv[2] : 0;
+      sc = bn.v;
+    }
+  }
+  cur.score = sc; cur.startScore = startScore; cur.evals = evals;
+  return cur;
+}
+
 // 自动对齐主流程：调整待验章（旋转/缩放/偏移）使其与参考章当前姿态最佳匹配
 function autoAlignStamps(options) {
   if (!state.ref.extracted || !state.test.extracted) {
@@ -11711,35 +11975,21 @@ function autoAlignStamps(options) {
     return;
   }
 
-  // 圆心优先用「外圈椭圆拟合」的结果：墨迹质心会被星徽/文字的分布拉偏，
-  // 这正是之前"中心点对齐了但边缘还是错位"的原因。
-  const refEll = fitStampEllipse(refCanvas);
-  const testEll = fitStampEllipse(testCanvas);
-  const goodFit = (e) => e && (e.inlierRatio === undefined || e.inlierRatio >= 0.5);
-  const refC = goodFit(refEll) ? { x: refEll.cx, y: refEll.cy } : { x: refA.cx, y: refA.cy };
-  const testC = goodFit(testEll) ? { x: testEll.cx, y: testEll.cy } : { x: testA.cx, y: testA.cy };
-
-  // --- 1) 缩放：优先用外圈半径比（更贴"边缘重叠"的目标），退化时用 RMS ---
+  // --- 1) 圆心 / 半径：圆拟合与椭圆拟合谁解释的边界点多信谁，都不可信退回质心 ---
+  // v3.6.39：旧做法只认二阶矩椭圆，它假设采样点均匀覆盖整圈，缺一角就把圆心拉向可见的一侧
+  // （参考章缺 1/4 时圆心偏 27×67px，整枚章被"归位"到画布外）。
+  const refShape = stampShapeOf(refCanvas, refA, S);
+  const testShape = stampShapeOf(testCanvas, testA, S);
+  const refC = { x: refShape.cx, y: refShape.cy };
+  const testC = { x: testShape.cx, y: testShape.cy };
+  // 缩放：优先用外圈半径比（更贴"边缘重叠"的目标）
   // 圆章校正已把两枚章的外圈半径归一（都缩到画布 45%），此时缩放应≈1
   const bothWarped = !!(state.ref.warpInfo && state.test.warpInfo);
-  let k = bothWarped ? 1
-    : ((goodFit(refEll) && goodFit(testEll) && testEll.a > 8) ? refEll.a / testEll.a : refA.rms / testA.rms);
+  let k = bothWarped ? 1 : refShape.kR / testShape.kR;
+  if (!(k > 0)) k = 1; // 半径不可用时（NaN / 0）按不缩放处理
   k = Math.max(0.55, Math.min(1.8, k));
 
-  // --- 2) 旋转：角度直方图圆相关 ---
-  // 若待验章等于参考章旋转 θ 后的图像，则相关峰在 d=θ，需施加 -θ 抵消
-  let bestD = 0;
-  let bestScore = -1;
-  for (let d = 0; d < 360; d++) {
-    let sc = 0;
-    for (let i = 0; i < 360; i++) sc += refA.hist[i] * testA.hist[(i + d) % 360];
-    if (sc > bestScore) { bestScore = sc; bestD = d; }
-  }
-  let theta = -bestD;
-  if (theta > 180) theta -= 360;
-  if (theta < -180) theta += 360;
-
-  // --- 3) 偏移：质心对齐（o 在旋转坐标系中，需反旋转参考质心）---
+  // 圆心对齐：o 在待验章的旋转坐标系中，参考圆心的相对位置要反旋转后再减去待验圆心
   const refRel = { x: refC.x - S / 2, y: refC.y - S / 2 };
   const testRel = { x: testC.x - S / 2, y: testC.y - S / 2 };
   function centroidOffset(thDeg, kk) {
@@ -11751,130 +12001,75 @@ function autoAlignStamps(options) {
     };
   }
 
-  // --- 4) IoU 局部精调：点云直接坐标变换，避免反复渲染画布 ---
-  // v3.0.9：外圈环带（印章边缘）采样加权 ×3 —— 章内文字面积占比大，
-  // 均匀采样时文字主导相似度导致"文字对上、边缘错位"；加权后边缘优先对齐
-  const pts = [];
-  const ptW = [];
-  // 只用「外圈环带」参与对齐：正文/签名常常伸出圆外，混进来会把中心带偏
-  const testR = (goodFit(testEll) && testEll.a > 8) ? testEll.a : (testA.rms || S * 0.4);
-  const refR = (goodFit(refEll) && refEll.a > 8) ? refEll.a : (refA.rms || S * 0.4);
-  const R_MIN = 0.55, R_MAX = 1.18;
-  {
-    const rs = [];
-    for (let y = 0; y < S; y++) {
-      for (let x = 0; x < S; x++) {
-        if (testA.mask[y * S + x]) {
-          const dx = x - testC.x, dy = y - testC.y;
-          const rr = Math.sqrt(dx * dx + dy * dy) / testR;
-          if (rr >= R_MIN && rr <= R_MAX) rs.push(rr * testR);
-        }
-      }
+  // --- 2) 旋转：章面内部穷举搜索 ---
+  // 旧做法是两枚章的角度直方图做圆相关：外圈占主导时得分曲线近乎水平，缺角 / 压字的章基本靠运气
+  let peaks = searchRotation(refA, testA, refC, testC, refShape.R, testShape.R, k, centroidOffset, S);
+  if (!peaks) {
+    let bestD = 0, bestScore = -1;
+    for (let d = 0; d < 360; d++) {
+      let sc = 0;
+      for (let i = 0; i < 360; i++) sc += refA.hist[i] * testA.hist[(i + d) % 360];
+      if (sc > bestScore) { bestScore = sc; bestD = d; }
     }
-    rs.sort((a, b) => a - b);
-    const rEdge = rs[Math.floor(rs.length * 0.62)] || 0;   // 环带内靠外侧 38% 再加重
-    for (let y = 0; y < S; y++) {
-      for (let x = 0; x < S; x++) {
-        if (testA.mask[y * S + x]) {
-          const dx = x - testC.x, dy = y - testC.y;
-          const rr = Math.sqrt(dx * dx + dy * dy);
-          const rel = rr / testR;
-          if (rel < R_MIN || rel > R_MAX) continue;
-          pts.push(x - S / 2, y - S / 2);
-          ptW.push(rr >= rEdge ? 3 : 1);
-        }
-      }
-    }
-  }
-  const refMask = refA.mask;
-  // ref 侧按同样规则加权（保持 IoU 对称）
-  let refCount = 0;
-  {
-    const rs2 = [];
-    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-      if (refMask[y * S + x]) {
-        const dx = x - refC.x, dy = y - refC.y; const rr = Math.sqrt(dx * dx + dy * dy);
-        const rel = rr / refR;
-        if (rel >= R_MIN && rel <= R_MAX) rs2.push(rr);
-      }
-    }
-    rs2.sort((a, b) => a - b);
-    const rEdge2 = rs2[Math.floor(rs2.length * 0.62)] || 0;
-    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-      if (refMask[y * S + x]) {
-        const dx = x - refC.x, dy = y - refC.y; const rr = Math.sqrt(dx * dx + dy * dy);
-        const rel = rr / refR;
-        if (rel < R_MIN || rel > R_MAX) continue;
-        refCount += rr >= rEdge2 ? 3 : 1;
-      }
-    }
-  }
-  let testTotalW = 0;
-  for (let i3 = 0; i3 < ptW.length; i3++) testTotalW += ptW[i3];
-
-  function scoreIoU(thDeg, kk, ox, oy) {
-    const rad = thDeg * Math.PI / 180;
-    const cos = Math.cos(rad), sin = Math.sin(rad);
-    let match = 0, inBounds = 0;
-    for (let p = 0, wi = 0; p < pts.length; p += 2, wi++) {
-      const fx = ox + kk * pts[p];
-      const fy = oy + kk * pts[p + 1];
-      const X = (S / 2 + cos * fx - sin * fy) | 0;
-      const Y = (S / 2 + sin * fx + cos * fy) | 0;
-      if (X < 0 || Y < 0 || X >= S || Y >= S) continue;
-      const w = ptW[wi];
-      inBounds += w;
-      if (refMask[Y * S + X]) match += w;
-    }
-    if (!inBounds) return 0;
-    return match / (refCount + testTotalW - match); // 加权 IoU
+    let theta = -bestD;
+    if (theta > 180) theta -= 360;
+    if (theta < -180) theta += 360;
+    peaks = [{ th: theta }];
   }
 
-  let best = { th: theta, k, ...centroidOffset(theta, k) };
-  let bestScoreIou = scoreIoU(best.th, best.k, best.x, best.y);
-
-  // 阶段 1：旋转精调（±4°，步长 0.5°）
-  for (let dth = -8; dth <= 8; dth += 0.5) {
-    if (dth === 0) continue;
-    const th = Math.max(-180, Math.min(180, theta + dth));
-    const o = centroidOffset(th, k);
-    const sc = scoreIoU(th, k, o.x, o.y);
-    if (sc > bestScoreIou) { bestScoreIou = sc; best = { th, k, ...o }; }
-  }
-  // 阶段 2：缩放精调（±5%，步长 0.5%）
-  for (let f = -10; f <= 10; f++) {
-    if (f === 0) continue;
-    const kk = Math.max(0.55, Math.min(1.8, best.k * (1 + f / 200)));
-    const o = centroidOffset(best.th, kk);
-    const sc = scoreIoU(best.th, kk, o.x, o.y);
-    if (sc > bestScoreIou) { bestScoreIou = sc; best = { th: best.th, k: kk, ...o }; }
-  }
-  // 阶段 3：平移精调（±2px，步长 1px，o 空间）
-  for (let dx = -2; dx <= 2; dx++) {
-    for (let dy = -2; dy <= 2; dy++) {
-      if (dx === 0 && dy === 0) continue;
-      const sc = scoreIoU(best.th, best.k, best.x + dx, best.y + dy);
-      if (sc > bestScoreIou) { bestScoreIou = sc; best = { ...best, x: best.x + dx, y: best.y + dy }; }
+  // --- 3) 精调：软 IoU 坐标下降（亚像素）---
+  // 圆心难准的章（缺角、压字）第一峰可能不是真解：精调后重叠仍不够好、且穷举得分里首峰不明显领先时，
+  // 其余峰先粗调，胜出者再精调
+  const refineFromPeak = (p, levels) => {
+    const o0 = centroidOffset(p.th, k);
+    return refineSoft(state.ref.extracted, state.test.extracted, refC, refShape.R, { th: p.th, k, x: o0.x, y: o0.y }, S, levels);
+  };
+  let best = refineFromPeak(peaks[0]);
+  const evals = [best.evals];
+  const clearLead = peaks.length < 2 || peaks[0].sc >= 1.15 * peaks[1].sc;
+  if (best.score < 0.55 && !clearLead) {
+    let altBest = null;
+    for (let i = 1; i < peaks.length; i++) {
+      const alt = refineFromPeak(peaks[i], SOFT_COARSE);
+      evals.push(alt.evals);
+      if (!altBest || alt.score > altBest.score) altBest = alt;
+    }
+    if (altBest && altBest.score > best.score) {
+      best = refineSoft(state.ref.extracted, state.test.extracted, refC, refShape.R, altBest, S, SOFT_FINE);
+      evals.push(best.evals);
     }
   }
 
   // --- 应用到待验章（offset 从 S 空间换算回 stampSize 空间）---
+  // 结果保留 0.01 的精度，不再取整：判定指标对几何误差极敏感（同图偏 1px 相似度就掉到 61%）
   const unit = stampSize / S;
+  const round2 = (v) => Math.round(v * 100) / 100;
+  const clampPx = (v) => Math.max(-100, Math.min(100, v));
   const t = state.test;
+  const r = state.ref;
   t.corners = null; // 自动对齐假设仿射变换，清除角点变形
-  t.rotate = Math.round(best.th * 10) / 10;
-  t.scaleX = Math.round(best.k * 1000) / 10;
+  t.rotate = round2(best.th);
+  t.scaleX = round2(best.k * 100);
   t.scaleY = t.scaleX;
-  // v3.0.9：中心归位 —— 参考章墨迹质心平移到画布中心（两章整体平移，
+  // v3.0.9：中心归位 —— 参考章圆心平移到画布中心（两章整体平移，
   // 相对对齐关系不变），解决"截图印章中心不在画布中心"的问题。
   // U68-D10：入口已重置基准姿态，这里必须"赋值"而不是累加；否则第二次自动对齐
   // 会在上一次 offset 上再加一遍，同文件 100% → 33.7%。
-  const cd = { x: -refRel.x * unit, y: -refRel.y * unit };
-  const r = state.ref;
-  r.offsetX = Math.max(-100, Math.min(100, Math.round(cd.x)));
-  r.offsetY = Math.max(-100, Math.min(100, Math.round(cd.y)));
-  t.offsetX = Math.max(-100, Math.min(100, Math.round(best.x * unit + cd.x)));
-  t.offsetY = Math.max(-100, Math.min(100, Math.round(best.y * unit + cd.y)));
+  // 偏移滑杆范围 ±100：参考章被钳制时，待验章要用同一个被钳制后的量，两章才不会错开
+  const cd = { x: clampPx(round2(-refRel.x * unit)), y: clampPx(round2(-refRel.y * unit)) };
+  r.offsetX = cd.x;
+  r.offsetY = cd.y;
+  // 待验章的 offset 在它自己的旋转坐标系里生效（渲染顺序：旋转 → 偏移 → 缩放），
+  // 画布空间的归位平移要先转回该坐标系再相加；直接相加会让转过的章整体偏出
+  // （转 137° 时偏 9px，转 20° 时偏 1.6px —— 旧版带旋转的章普遍对不准的原因之一）
+  const cdRad = -best.th * Math.PI / 180;
+  const cdt = { x: Math.cos(cdRad) * cd.x - Math.sin(cdRad) * cd.y, y: Math.sin(cdRad) * cd.x + Math.cos(cdRad) * cd.y };
+  t.offsetX = clampPx(round2(best.x * unit + cdt.x));
+  t.offsetY = clampPx(round2(best.y * unit + cdt.y));
+
+  state.alignment = state.alignment || { ready: false, generation: 0 };
+  state.alignment.last = { ref: refShape.src, test: testShape.src, refS: +refShape.s.toFixed(2), testS: +testShape.s.toFixed(2),
+    theta0: peaks[0].th, peakSc: peaks.map((p) => (p.sc === undefined ? null : +p.sc.toFixed(3))), score0: +best.startScore.toFixed(3), score: +best.score.toFixed(3), evals };
 
   state.target = 'test';
   document.querySelectorAll('#target-group .mode-btn').forEach(b =>
@@ -11889,7 +12084,7 @@ function autoAlignStamps(options) {
   const pct = res ? res.matchPct.toFixed(1) : '—';
   const wi = [state.ref.warpInfo, state.test.warpInfo].filter(Boolean);
   const warpNote = wi.length ? ` · 圆章校正 ${wi.map(w => w.ratio.toFixed(2)).join('/')}→1.00` : '';
-  let msg = `已对齐：旋转 ${t.rotate}° · 缩放 ${t.scaleX}% · 偏移 (${t.offsetX}, ${t.offsetY})px · 相似度 ${pct}%${warpNote}`;
+  let msg = `已对齐：旋转 ${fmtNum(t.rotate)}° · 缩放 ${fmtNum(t.scaleX)}% · 偏移 (${fmtNum(t.offsetX)}, ${fmtNum(t.offsetY)})px · 相似度 ${pct}%${warpNote}`;
   if (res && res.matchPct < 40) {
     msg += ' — 两枚印章墨迹差异较大，对齐结果仅供参考';
   }
@@ -14713,11 +14908,11 @@ statusBar.classList.add('visible');
 
 ## 六、对齐与判定怎么看
 
-- **先自动、再手调**：`⚡ 自动对齐` 会先找最优旋转/缩放/平移；手调只做最后 ±2° 的微调。
+- **先自动、再手调**：`⚡ 自动对齐` 会先找最优旋转/缩放/平移（3.6.39 起：缺角、被正文压住的章也能定准圆心，带旋转的章不再整体偏出）；手调只做最后 ±2° 的微调。
 - **叠加 / 滑块 / 并排**：叠加看整体重合，滑块左右拉看细节，并排看两枚章各自的边缘。
 - **差异高亮**：红/绿分别表示"只有这枚有"的墨迹，集中在边缘说明是扫描噪声，成片错位说明真的不一致。
 - **相似度按墨色归一后计算（3.6.38）**：同一枚章印得深、印得浅，或者一枚清晰一枚发淡，都不再因此被判「不一致」；色相不同（红对蓝）仍会照常计入差异。界面上的「颜色加深」只改观感，不参与判定。
-- **注意**：判定对**错位很敏感** —— 同图只要平移 1–2 像素，相似度就会明显下滑。自动对齐后用滚轮/滑块再核一下外圈是否严丝合缝，必要时手动微调。」
+- **注意**：判定对**错位很敏感** —— 同图只要平移 1–2 像素，相似度就会明显下滑。自动对齐后用滚轮/滑块再核一下外圈是否严丝合缝，必要时手动微调。
 - **三项指标**（缺数据显示「—」）：
 - **文字**：两枚章的机构名相似度，同一枚章应接近 100%，不同章通常掉到 30% 以下。
 - **几何**：椭圆轴比与外形一致性，用来判断是不是"同一个章型"；不同章常见 0%。
