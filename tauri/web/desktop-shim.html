@@ -14,6 +14,8 @@
     libList: () => getj('/lib/list'),
     libSearch: (q) => getj('/lib/search?q=' + encodeURIComponent(q || '')),
     libLoad: (id) => getj('/lib/load?id=' + encodeURIComponent(id)),
+    // 列表缩略图：直接给 <img src>，走浏览器缓存，不再把整张原图转 base64 塞进 JS
+    libThumb: (id, max) => '/lib/thumb?id=' + encodeURIComponent(id) + '&max=' + (max || 200),
     libDelete: (id) => post('/lib/delete', { id }),
     libRename: (id, name) => post('/lib/rename', { id, name }),
     libChoosePath: () => post('/lib/choose-path', {}),

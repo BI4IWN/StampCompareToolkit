@@ -5,7 +5,7 @@
 <meta charset="UTF-8">
 <meta http-equiv="Content-Security-Policy" content="default-src * 'unsafe-inline' 'unsafe-eval' data: blob:; worker-src blob: data:; connect-src * data: blob:;">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>印章对比工具 v3.6.39</title>
+<title>印章对比工具 v3.6.40</title>
 <meta name="author" content="李劲松 (BI4IWN)">
 <meta name="description" content="印章对比工具 — 粘贴两张印章图片，自动提取归一化后多模式对比">
 <!-- OCR 由统一启动器 stamp_app.py 提供 (PaddleOCR + HTTP 服务) -->
@@ -4558,7 +4558,7 @@
         <rect x="11.15" y="3.1" width="3.7" height="4.2" fill="#ffffff"/>
         <path d="M8.8 13.6l2.9 3.1 5.4-6" fill="none" stroke="#d92b2b" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
       </svg>
-      <h1 title="印章对比工具 v3.6.39">印章对比工具 <span class="hero-ver" id="hero-ver">v3.6.39</span></h1>
+      <h1 title="印章对比工具 v3.6.40">印章对比工具 <span class="hero-ver" id="hero-ver">v3.6.40</span></h1>
       <div class="header-rec-mode" id="rec-mode-group" role="group" aria-label="识别方式" title="文字提取方式：本地识别（默认）或已配置的 AI 模型">
         <span class="header-rec-label">识别</span>
         <button class="mode-btn active" data-rec="local" aria-pressed="true">本地</button>
@@ -5182,7 +5182,7 @@
    ============================================================ */
 // OCR 服务地址：file:// 直开时无法用相对路径，回退到默认端口 8765
 var OCR_SERVER = location.protocol === 'file:' ? 'http://127.0.0.1:8765' : '';
-const APP_VERSION = '3.6.39';
+const APP_VERSION = '3.6.40';
 
 const state = {
   ref: { original: null, extracted: null, circular: false, rotate: 0, scaleX: 100, scaleY: 100, offsetX: 0, offsetY: 0, corners: null },
@@ -14932,7 +14932,7 @@ statusBar.classList.add('visible');
 
 ## 八、印章库与截图
 
-- **存库**：比对满意的章点「存参考章 / 存待验章」进库，下次在「印章库」里一键载入；库里的章可改名、删除，按名称/备注/识别文字搜索。
+- **存库**：比对满意的章点「存参考章 / 存待验章」进库，下次在「印章库」里一键载入；库里的章可改名、删除，按名称/备注/识别文字搜索（3.6.40 起几百枚也是随打随出，搜索框右侧显示「共 N 枚 / 匹配 M」）。
 - **改保存路径**：印章库 →「更改保存路径」，之后新存的章都在新目录（老文件不会被搬走）。
 - **截图**：桌面版 `⌘⇧S`（可在设置里改）框选屏幕区域，截完自动进剪贴板；设置里可选"截完直接贴到参考章/待验章"。
 
@@ -15405,6 +15405,8 @@ statusBar.classList.add('visible');
   .dt-input:focus { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
   .dt-lib-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; }
   .dt-lib-item { border: 1px solid var(--border); border-radius: 8px; padding: 8px; text-align: center; position: relative; }
+  /* 库里几百枚时，屏幕外卡片不参与布局与绘制 */
+  .dt-lib-item { content-visibility: auto; contain-intrinsic-size: auto 220px; }
   .dt-lib-item:hover { border-color: var(--border-strong); }
   .dt-lib-item img { width: 100%; height: 110px; object-fit: contain; background: var(--surface-muted); border-radius: 6px; cursor: pointer; }
   .dt-lib-name { font-size: 13px; color: var(--text); margin-top: 6px; line-height: 1.35; word-break: break-all; max-height: 2.7em; overflow: hidden; }
@@ -15467,6 +15469,7 @@ statusBar.classList.add('visible');
     <div class="dt-modal-body">
       <div class="dt-row">
         <input class="dt-input" id="dt-lib-search" placeholder="按印章名称 / 备注 / OCR 名称搜索…">
+        <span class="dt-hint" id="dt-lib-count" style="white-space:nowrap"></span>
       </div>
       <div class="dt-hint" id="dt-lib-path" style="margin-bottom:10px"></div>
       <div class="dt-lib-grid" id="dt-lib-grid"></div>
@@ -15629,19 +15632,34 @@ statusBar.classList.add('visible');
   window.addEventListener('resize', syncToolbarSave);
 
   // ---------- 印章库 ----------
-  let libItems = [];
-  // U67-D07：首开 list 与输入搜索并发，旧响应可能在新响应之后落地，把 383 条全量
-  // 列表盖回搜索框下；此时点卡片会载入查询不匹配的条目。用请求序号丢弃过期响应，
-  // 并在结果落地前把卡片暂时置为不可载入。
+  // 库里几百枚时，搜索的瓶颈不是匹配本身，而是「每敲一个键就重建整个网格 + 逐张拉整张原图」。
+  // 这里的做法：全量索引只取一次，搜索在本地过滤；卡片按 id 复用；缩略图走 /lib/thumb 让浏览器缓存。
+  let libItems = [];        // 当前显示的条目
+  let libAll = null;        // 全量索引（打开库时取一次；存/删/改名/换目录后重新取）
   let libSeq = 0;
   let libPending = false;
   let libQuery = '';
+  let libItemById = new Map();
+  const libCells = new Map();   // id -> { cell, img, name, time, item, thumbSeed }
   function libLoadBlocked() {
     const input = $('#dt-lib-search');
     const q = input ? input.value.trim() : '';
     return libPending || q !== libQuery;
   }
-  async function refreshLib(kw) {
+  // 与 Rust 侧 lib_search 同一套规则：名称 / 备注先命中；都不中才回退 OCR 名称
+  function libFilter(all, q) {
+    const kw = (q || '').trim().toLowerCase();
+    if (!kw) return all;
+    const nameHit = all.filter((s) => {
+      const name = String(s.name || '').toLowerCase();
+      const note = String(s.note || '').toLowerCase();
+      return name.includes(kw) || note.includes(kw);
+    });
+    if (nameHit.length) return nameHit;
+    return all.filter((s) => String((s.ocr && s.ocr.company) || '').toLowerCase().includes(kw));
+  }
+  // opts.force：存/删/改名/换保存目录/重新打开库时，重新取一次全量索引（picked up 手工放进目录的文件）
+  async function refreshLib(kw, opts) {
     const q = (kw || '').trim();
     const seq = ++libSeq;
     libQuery = q;
@@ -15649,9 +15667,12 @@ statusBar.classList.add('visible');
     const grid = $('#dt-lib-grid');
     if (grid) grid.dataset.pending = '1';
     try {
-      const items = q ? await DT.libSearch(q) : await DT.libList();
+      if (!libAll || (opts && opts.force)) {
+        const items = await DT.libList();
+        if (seq === libSeq) libAll = Array.isArray(items) ? items : [];
+      }
       if (seq !== libSeq) return;      // 过期响应：别覆盖更新的一次查询
-      libItems = items;
+      libItems = libFilter(libAll, q);
     } finally {
       if (seq === libSeq) {
         libPending = false;
@@ -15683,61 +15704,133 @@ statusBar.classList.add('visible');
     return /^\d{10,16}$/.test(code) ? code : '';
   }
 
+  // 缩略图：新桥用 /lib/thumb（小图 + 浏览器缓存）；老桥没有这个端点时退回整图载入
+  function libThumbSet(rec, item) {
+    let url = '';
+    try { if (DT && typeof DT.libThumb === 'function') url = DT.libThumb(item.id, 200); } catch (e) {}
+    if (url) {
+      if (rec.img.getAttribute('src') !== url) rec.img.src = url;
+      return;
+    }
+    DT.libLoad(item.id).then((r) => { if (r && r.ok) rec.img.src = r.png; });
+  }
+
+  function libCellOf(item) {
+    let rec = libCells.get(item.id);
+    if (rec) return rec;
+    const cell = document.createElement('div');
+    cell.className = 'dt-lib-item';
+    cell.dataset.id = item.id;
+    cell.innerHTML = [
+      '<img alt="" loading="lazy" decoding="async">',
+      '<div class="dt-lib-name"></div>',
+      '<div class="dt-lib-time"></div>',
+      '<div class="dt-lib-ops">',
+      '<button data-op="ref" class="dt-lib-use">用作参考</button>',
+      '<button data-op="test" class="dt-lib-use">用作待验</button>',
+      '<details class="dt-lib-more">',
+      '<summary aria-label="更多操作" title="更多操作">⋯</summary>',
+      '<div class="dt-lib-more-list">',
+      '<button data-op="rename">改名</button>',
+      '<button data-op="del" class="del">删除</button>',
+      '</div>',
+      '</details>',
+      '</div>',
+    ].join('');
+    rec = {
+      cell,
+      img: cell.querySelector('img'),
+      name: cell.querySelector('.dt-lib-name'),
+      time: cell.querySelector('.dt-lib-time'),
+      item: null,
+      thumbSeed: null,
+      timeText: '',
+    };
+    rec.name.style.cursor = 'text';
+    libCells.set(item.id, rec);
+    return rec;
+  }
+
   function renderLib() {
     const grid = $('#dt-lib-grid');
-    grid.innerHTML = '';
+    if (!grid) return;
+    const raw = ($('#dt-lib-search') || {}).value || '';
+    const q = String(raw).trim();
     $('#dt-lib-empty').style.display = libItems.length ? 'none' : 'block';
-    libItems.forEach((item) => {
-      const cell = document.createElement('div');
-      cell.className = 'dt-lib-item';
-      const time = libDateText(item.savedAt);
-      cell.innerHTML = [
-        '<img alt="">',
-        '<div class="dt-lib-name"></div>',
-        '<div class="dt-lib-time"></div>',
-        '<div class="dt-lib-ops">',
-        '<button data-op="ref" class="dt-lib-use">用作参考</button>',
-        '<button data-op="test" class="dt-lib-use">用作待验</button>',
-        '<details class="dt-lib-more">',
-        '<summary aria-label="更多操作" title="更多操作">⋯</summary>',
-        '<div class="dt-lib-more-list">',
-        '<button data-op="rename">改名</button>',
-        '<button data-op="del" class="del">删除</button>',
-        '</div>',
-        '</details>',
-        '</div>',
-      ].join('');
-      const nameEl = cell.querySelector('.dt-lib-name');
-      nameEl.textContent = item.name;
-      nameEl.title = '双击改名';
-      nameEl.style.cursor = 'text';
-      nameEl.addEventListener('dblclick', () => renameLibItem(item));
+    if (!libItems.length) {
+      $('#dt-lib-empty').textContent = (libAll && libAll.length && q)
+        ? '没有匹配「' + q + '」的印章 —— 换个关键词，或清空搜索框看全部 ' + libAll.length + ' 枚'
+        : '印章库为空 —— 用工具栏「存参考章 / 存待验章」保存当前印章，也可在下方选择后点「存入库」';
+    }
+    const count = $('#dt-lib-count');
+    if (count) {
+      count.textContent = libAll
+        ? (libItems.length === libAll.length ? '共 ' + libAll.length + ' 枚' : '匹配 ' + libItems.length + ' / ' + libAll.length)
+        : '';
+    }
+    libItemById = new Map();
+    const seen = new Set();
+    const frag = document.createDocumentFragment();
+    for (const item of libItems) {
+      seen.add(item.id);
+      libItemById.set(item.id, item);
+      const rec = libCellOf(item);
       const codeText = libCodeText(item.ocr && item.ocr.code);
-      cell.querySelector('.dt-lib-time').textContent = time + (codeText ? ' · ' + codeText : '');
-      const imgEl = cell.querySelector('img');
-      const blockLoad = () => {
-        if (!libLoadBlocked()) return false;
-        showStatus('正在搜索印章，请等结果出来后再点选');
-        return true;
-      };
-      imgEl.addEventListener('click', () => { if (!blockLoad()) loadFromLib(item.id, 'ref'); });
-      cell.querySelectorAll('.dt-lib-ops button').forEach((b) => {
-        b.addEventListener('click', async () => {
-          const op = b.dataset.op;
-          if (op === 'del') {
-            if (!(await dtConfirm('删除印章', '删除「' + item.name + '」？文件将同时移除。', '删除', { danger: true }))) return;
-            await DT.libDelete(item.id);
-            refreshLib($('#dt-lib-search').value.trim());
-          } else if (op === 'rename') {
-            renameLibItem(item);
-          } else {
-            if (blockLoad()) return;
-            loadFromLib(item.id, op);
-          }
-        });
-      });
-      DT.libLoad(item.id).then((r) => { if (r.ok) imgEl.src = r.png; });
-      grid.appendChild(cell);
+      const timeText = libDateText(item.savedAt) + (codeText ? ' · ' + codeText : '');
+      if (rec.name.textContent !== item.name) rec.name.textContent = item.name;
+      if (rec.timeText !== timeText) { rec.time.textContent = timeText; rec.timeText = timeText; }
+      // 只在条目内容真的换了（换图 / 改名 / 重新载入）时重设缩略图，搜索过滤不重复请求
+      if (rec.item !== item) {
+        rec.item = item;
+        if (rec.thumbSeed !== item.savedAt + '|' + item.name) {
+          rec.thumbSeed = item.savedAt + '|' + item.name;
+          libThumbSet(rec, item);
+        }
+      }
+      frag.appendChild(rec.cell);   // 已存在的节点只是移动，图片不会重新加载
+    }
+    // 不再匹配的卡片移出 DOM：只保留当前结果的节点，长会话也不会越堆越多
+    for (const [id, rec] of libCells) {
+      if (!seen.has(id)) { rec.cell.remove(); libCells.delete(id); }
+    }
+    grid.appendChild(frag);
+  }
+
+  // 事件委托：几百张卡片逐个挂监听器，每次重建都要多挂几千个
+  {
+    const grid = $('#dt-lib-grid');
+    const blockedTip = () => { showStatus('正在搜索印章，请等结果出来后再点选'); };
+    grid.addEventListener('click', async (ev) => {
+      const cell = ev.target.closest('.dt-lib-item');
+      if (!cell) return;
+      const item = libItemById.get(cell.dataset.id);
+      if (!item) return;
+      const btn = ev.target.closest('button[data-op]');
+      if (btn) {
+        const op = btn.dataset.op;
+        if (op === 'del') {
+          if (!(await dtConfirm('删除印章', '删除「' + item.name + '」？文件将同时移除。', '删除', { danger: true }))) return;
+          await DT.libDelete(item.id);
+          await refreshLib($('#dt-lib-search').value.trim(), { force: true });
+        } else if (op === 'rename') {
+          renameLibItem(item);
+        } else if (!libLoadBlocked()) {
+          loadFromLib(item.id, op);
+        } else {
+          blockedTip();
+        }
+        return;
+      }
+      if (ev.target.closest('img')) {
+        if (!libLoadBlocked()) loadFromLib(item.id, 'ref');
+        else blockedTip();
+      }
+    });
+    grid.addEventListener('dblclick', (ev) => {
+      const cell = ev.target.closest('.dt-lib-item');
+      if (!cell || !ev.target.closest('.dt-lib-name')) return;
+      const item = libItemById.get(cell.dataset.id);
+      if (item) renameLibItem(item);
     });
   }
 
@@ -15756,7 +15849,7 @@ statusBar.classList.add('visible');
     if (name === item.name) return;
     const r = await DT.libRename(item.id, name);
     if (!r || !r.ok) { showStatus('改名失败：' + ((r && r.error) || '未知错误')); return; }
-    await refreshLib($('#dt-lib-search').value.trim());
+    await refreshLib($('#dt-lib-search').value.trim(), { force: true });
     showStatus('已重命名为「' + r.name + '」');
   }
 
@@ -15889,7 +15982,7 @@ statusBar.classList.add('visible');
       st._savedSig = st._sig;
       showStatus('已保存到印章库：' + (finalName || defName));
     }
-    if ($('#dt-lib-overlay').classList.contains('visible')) refreshLib($('#dt-lib-search').value.trim());
+    if ($('#dt-lib-overlay').classList.contains('visible')) refreshLib($('#dt-lib-search').value.trim(), { force: true });
   }
 
   $('#dt-nav-lib').addEventListener('click', async () => {
@@ -15898,15 +15991,21 @@ statusBar.classList.add('visible');
     $('#dt-save-target').value = state.target || 'ref';
     $('#dt-lib-overlay').classList.add('visible');
     makeModalDraggable($('#dt-lib-overlay'));
-    refreshLib($('#dt-lib-search').value.trim());
+    refreshLib($('#dt-lib-search').value.trim(), { force: true });
   });
   $('#dt-lib-close').addEventListener('click', () => $('#dt-lib-overlay').classList.remove('visible'));
   $('#dt-lib-overlay').addEventListener('click', (e) => { if (e.target === e.currentTarget) e.currentTarget.classList.remove('visible'); });
-  $('#dt-lib-search').addEventListener('input', (e) => refreshLib(e.target.value.trim()));
+  // 输入防抖：连打时只在停顿后过滤一次（本地过滤本身是毫秒级，防抖主要为避免重复渲染）
+  let libInputTimer = 0;
+  $('#dt-lib-search').addEventListener('input', (e) => {
+    const v = e.target.value.trim();
+    clearTimeout(libInputTimer);
+    libInputTimer = setTimeout(() => refreshLib(v), 160);
+  });
   $('#dt-lib-reveal').addEventListener('click', () => DT.libReveal());
   $('#dt-lib-changepath').addEventListener('click', async () => {
     const r = await DT.libChoosePath();
-    if (r.ok) { $('#dt-lib-path').textContent = '保存位置：' + r.path; refreshLib($('#dt-lib-search').value.trim()); }
+    if (r.ok) { $('#dt-lib-path').textContent = '保存位置：' + r.path; refreshLib($('#dt-lib-search').value.trim(), { force: true }); }
   });
   $('#dt-save-btn').addEventListener('click', () => saveToLib($('#dt-save-target').value));
   $('#dt-save-target').addEventListener('change', (e) => {

@@ -4,6 +4,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+use std::time::UNIX_EPOCH;
 
 #[derive(Serialize, Deserialize, Clone, Default)]
 pub struct Settings {
@@ -85,16 +87,68 @@ pub fn reset_settings() -> Value {
     settings_json()
 }
 
+/// 索引缓存：几百枚的库 index.json 已 270KB，搜索/列表每来一次请求都重读重解析会明显拖慢。
+/// 以「路径 + 修改时间 + 文件大小」作废；本程序的写入走 write_index()，直接主动失效。
+static INDEX_CACHE: Mutex<Option<(PathBuf, std::time::SystemTime, u64, Value)>> = Mutex::new(None);
+
 fn read_index(dir: &Path) -> Value {
-    fs::read_to_string(index_file(dir)).ok()
+    let path = index_file(dir);
+    let meta = fs::metadata(&path).ok();
+    let mtime = meta.as_ref().and_then(|m| m.modified().ok());
+    let size = meta.as_ref().map(|m| m.len()).unwrap_or(0);
+    if let (Some(mt), Ok(g)) = (mtime, INDEX_CACHE.lock()) {
+        if let Some((d, t, sz, v)) = g.as_ref() {
+            if d.as_path() == dir && *t == mt && *sz == size { return v.clone(); }
+        }
+    }
+    let v = fs::read_to_string(&path).ok()
         .and_then(|t| serde_json::from_str::<Value>(&t).ok())
         .filter(|v| v.get("seals").map(|s| s.is_array()).unwrap_or(false))
-        .unwrap_or_else(|| json!({ "seals": [] }))
+        .unwrap_or_else(|| json!({ "seals": [] }));
+    if let (Some(mt), Ok(mut g)) = (mtime, INDEX_CACHE.lock()) {
+        *g = Some((dir.to_path_buf(), mt, size, v.clone()));
+    }
+    v
 }
 
 fn write_index(dir: &Path, idx: &Value) {
     let _ = fs::create_dir_all(dir);
     if let Ok(t) = serde_json::to_string_pretty(idx) { let _ = fs::write(index_file(dir), t); }
+    if let Ok(mut g) = INDEX_CACHE.lock() { *g = None; }
+}
+
+/// 生成（或取磁盘缓存）印章缩略图。列表里几百张原图平均 286KB，逐张走 lib_load 会让搜索卡死；
+/// 缩略图按「文件路径 + 修改时间 + 尺寸」缓存到应用目录，原图被换掉会自然失效。
+pub fn lib_thumb(id: &str, max: u32) -> Option<Vec<u8>> {
+    let dir = PathBuf::from(load_settings().lib_path);
+    let idx = read_index(&dir);
+    let file = idx["seals"].as_array()?
+        .iter()
+        .find(|s| s.get("id").and_then(|v| v.as_str()) == Some(id))?
+        .get("file").and_then(|v| v.as_str())?
+        .to_string();
+    thumb_in(&dir, &app_home().join("thumbs"), &file, max)
+}
+
+fn thumb_in(dir: &Path, cache_dir: &Path, file: &str, max: u32) -> Option<Vec<u8>> {
+    use std::hash::{Hash, Hasher};
+    let path = dir.join(file);
+    let mtime = fs::metadata(&path).ok()?.modified().ok()?
+        .duration_since(UNIX_EPOCH).ok().map(|d| d.as_secs()).unwrap_or(0);
+    let max = max.clamp(48, 512);
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    path.to_string_lossy().hash(&mut h);
+    mtime.hash(&mut h);
+    max.hash(&mut h);
+    let cache_path = cache_dir.join(format!("{:016x}.png", h.finish()));
+    if let Ok(b) = fs::read(&cache_path) { return Some(b); }
+    let img = image::open(&path).ok()?;
+    let thumb = img.thumbnail(max, max);   // 等比缩到最长边 max
+    let mut buf = Vec::new();
+    thumb.write_to(&mut std::io::Cursor::new(&mut buf), image::ImageFormat::Png).ok()?;
+    let _ = fs::create_dir_all(cache_dir);
+    let _ = fs::write(&cache_path, &buf);
+    Some(buf)
 }
 
 /// 目录里手工放进去的图片自动补进索引（与 Electron 的 syncLibIndex 同义）
@@ -378,4 +432,64 @@ pub fn rank_candidates(text: &str, k: usize) -> Vec<Value> {
     scored.into_iter()
         .filter(|(_, v)| v.get("name").and_then(|n| n.as_str()).map(|n| seen.insert(n.to_string())).unwrap_or(false))
         .take(k).map(|(_, v)| v).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn tmp(tag: &str) -> PathBuf {
+        let p = std::env::temp_dir().join(format!("stamp-lib-test-{}-{}", tag, now_id()));
+        let _ = fs::create_dir_all(&p);
+        p
+    }
+
+    #[test]
+    fn thumb_is_generated_downscaled_and_cached() {
+        let lib = tmp("lib");
+        let cache = tmp("cache");
+        // 300×200 的测试图（右上角不透明）
+        let mut img = image::RgbaImage::new(300, 200);
+        for (x, y, p) in img.enumerate_pixels_mut() {
+            *p = image::Rgba([200, 30, 30, if x > 20 && y > 20 { 255 } else { 0 }]);
+        }
+        img.save(lib.join("t.png")).unwrap();
+
+        let first = thumb_in(&lib, &cache, "t.png", 100).expect("thumb");
+        assert_eq!(&first[..8], &[0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a], "应是 PNG");
+        let im = image::load_from_memory(&first).unwrap();
+        assert!(im.width() <= 100 && im.height() <= 100, "缩略图最长边应 <= 100，实际 {}×{}", im.width(), im.height());
+        assert_eq!((im.width(), im.height()), (100, 67), "等比缩放");
+
+        // 第二次直接读磁盘缓存：文件应当已存在，且内容一致
+        let cached = fs::read_dir(&cache).unwrap().count();
+        assert_eq!(cached, 1, "缓存目录应有一个文件");
+        let second = thumb_in(&lib, &cache, "t.png", 100).expect("cached thumb");
+        assert_eq!(first, second);
+
+        // 原图换掉（修改时间变化）后应重新生成，而不是给旧图
+        std::thread::sleep(std::time::Duration::from_millis(1100));
+        let mut img2 = image::RgbaImage::new(300, 200);
+        for p in img2.pixels_mut() { *p = image::Rgba([30, 30, 200, 255]); }
+        img2.save(lib.join("t.png")).unwrap();
+        let third = thumb_in(&lib, &cache, "t.png", 100).expect("regenerated");
+        assert_ne!(first, third, "原图变了，缩略图应重生成");
+        let _ = fs::remove_dir_all(&lib);
+        let _ = fs::remove_dir_all(&cache);
+    }
+
+    #[test]
+    fn index_cache_invalidated_by_write_index() {
+        let dir = tmp("idx");
+        let base = json!({ "seals": [{ "id": "a", "name": "甲", "file": "a.png" }] });
+        write_index(&dir, &base);
+        assert_eq!(read_index(&dir)["seals"].as_array().unwrap().len(), 1);
+        let next = json!({ "seals": [
+            { "id": "a", "name": "甲", "file": "a.png" },
+            { "id": "b", "name": "乙", "file": "b.png" }
+        ] });
+        write_index(&dir, &next);
+        assert_eq!(read_index(&dir)["seals"].as_array().unwrap().len(), 2, "写入后缓存必须失效");
+        let _ = fs::remove_dir_all(&dir);
+    }
 }

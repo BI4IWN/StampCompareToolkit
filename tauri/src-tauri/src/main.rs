@@ -131,6 +131,23 @@ async fn api_lib_list() -> Json<Value> { Json(library::lib_list()) }
 async fn api_lib_search(axum::extract::Query(q): axum::extract::Query<std::collections::HashMap<String, String>>) -> Json<Value> {
     Json(library::lib_search(q.get("q").map(|s| s.as_str()).unwrap_or("")))
 }
+async fn api_lib_thumb(axum::extract::Query(q): axum::extract::Query<std::collections::HashMap<String, String>>) -> axum::response::Response {
+    use axum::response::IntoResponse;
+    let id = q.get("id").map(|s| s.as_str()).unwrap_or("");
+    let max: u32 = q.get("max").and_then(|s| s.parse().ok()).unwrap_or(200);
+    match library::lib_thumb(id, max) {
+        Some(bytes) => (
+            [
+                (axum::http::header::CONTENT_TYPE, "image/png"),
+                // 缩略图内容由「原图 + 修改时间」决定，可以放心让浏览器缓存
+                (axum::http::header::CACHE_CONTROL, "public, max-age=604800"),
+            ],
+            bytes,
+        ).into_response(),
+        None => (axum::http::StatusCode::NOT_FOUND, "").into_response(),
+    }
+}
+
 async fn api_lib_load(axum::extract::Query(q): axum::extract::Query<std::collections::HashMap<String, String>>) -> Json<Value> {
     Json(library::lib_load(q.get("id").map(|s| s.as_str()).unwrap_or("")))
 }
@@ -217,7 +234,7 @@ async fn diag(body: String) -> &'static str {
 }
 
 async fn health() -> Json<Value> {
-    Json(json!({ "status": "ok", "version": "3.6.39", "ocr": true, "engine": "rust" }))
+    Json(json!({ "status": "ok", "version": "3.6.40", "ocr": true, "engine": "rust" }))
 }
 
 async fn operation_manual() -> impl axum::response::IntoResponse {
@@ -362,6 +379,7 @@ fn main() {
                     .route("/lib/list", get(api_lib_list))
                     .route("/lib/search", get(api_lib_search))
                     .route("/lib/load", get(api_lib_load))
+                    .route("/lib/thumb", get(api_lib_thumb))
                     .route("/lib/save", post(api_lib_save))
                     .route("/lib/delete", post(api_lib_delete))
                     .route("/lib/rename", post(api_lib_rename))
