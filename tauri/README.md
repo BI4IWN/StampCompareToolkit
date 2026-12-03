@@ -12,7 +12,7 @@ tauri/
 ├── web/                    # sync-web 生成（index.html 不入库）
 └── src-tauri/
     ├── Cargo.toml          # tauri 2 + axum + stamp-core + stamp-ocr
-    ├── tauri.conf.json     # version 3.6.21，identifier com.bi4iwn.stampcompare
+    ├── tauri.conf.json     # version 3.6.40，identifier com.bi4iwn.stampcompare
     ├── models/             # 随包 ONNX 与字典
     └── src/main.rs         # 本地 axum：/、/health、/ocr 等，默认 127.0.0.1:18970
 ```
@@ -23,6 +23,7 @@ tauri/
 - 页面经 `npm run sync-web` 同步后由本地服务托管；`tauri/web/index.html` 被 gitignore，不要提交。
 - `/health` 在正式包中返回 `engine=rust`、当前版本与 `ocr` 状态。
 - `/ocr` 走 `stamp-core` 几何 + `stamp-ocr` 识别，返回结构与原 Python `/ocr` 对齐。
+- 印章库列表用 `/lib/thumb` 出 200px 缩略图（`image` crate 生成，按「路径+mtime+尺寸」缓存到应用目录），不再让前端逐张读原图；`read_index()` 按 mtime+大小缓存索引解析结果（v3.6.40）。
 
 ## 实测（M1，macOS，spike 阶段对照）
 

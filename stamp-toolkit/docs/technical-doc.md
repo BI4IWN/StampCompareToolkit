@@ -102,7 +102,7 @@ desktop/
 
 ### 文件职责
 
-**stamp-compare.html**（约 11100 行）：前端单文件应用，包含全部 UI 样式、HTML 结构与 JavaScript 逻辑。v3.6.2 起为三栏布局（工具区 + 画布 + 右侧检查器），实现图片加载、印章提取（墨量分解/手工取色/颜色加深）、圆章校正、自动对齐、三种对比模式、差异高亮、原图查看器、识别编排、印章库与设置。通过 fetch 调用后端 OCR / AI / 引擎管理 API。
+**stamp-compare.html**（约 16400 行）：前端单文件应用，包含全部 UI 样式、HTML 结构与 JavaScript 逻辑。v3.6.2 起为三栏布局（工具区 + 画布 + 右侧检查器），实现图片加载、印章提取（墨量分解/手工取色/颜色加深）、圆章校正、自动对齐、三种对比模式、差异高亮、原图查看器、识别编排、印章库与设置。通过 fetch 调用后端 OCR / AI / 引擎管理 API。
 
 **stamp_app.py**（约 3300 行）：Python 后端，`ThreadingHTTPServer` 内嵌服务。承担页面托管、本地 OCR（RapidOCR 优先，PaddleOCR 回退）、环形文字展开管线、印章库匹配、AI 代理（`/ai-ocr`、`/ai/test`、`/ai/stamp`）与本地识别引擎管理（`/engine/*`）。
 
@@ -1090,7 +1090,7 @@ score = (1 - max/255) * ((max - min) / max)   // 深 × 艳
 | 依赖 | 自带 Chromium + 便携 Python | macOS 用系统 WebView，Windows 用系统 WebView2 + Rust 二进制 |
 | OCR | 便携 Python + RapidOCR | `stamp-ocr`（tract + Paddle 静态 ONNX） |
 
-Rust 侧路由：`/ocr`、`/ai-ocr`、`/ai/test`、`/ai/stamp`、`/dewarp`、`/settings`、`/lib/*`、`/capture/*`、`/diag`。前端通过 `web/desktop-shim.html` 伪装 `window.stampDesktop`，注入必须在 `<body>` 起始之后、且每次改前端要 `npm run sync-web`（`include_str!` 内嵌）。
+Rust 侧路由：`/ocr`、`/ai-ocr`、`/ai/test`、`/ai/stamp`、`/dewarp`、`/settings`、`/lib/list|search|load|thumb|save|delete|rename`、`/capture/*`、`/diag`。前端通过 `web/desktop-shim.html` 伪装 `window.stampDesktop`，注入必须在 `<body>` 起始之后、且每次改前端要 `npm run sync-web`（`include_str!` 内嵌）。
 
 识别管线：`ink_strength` → 椭圆拟合 + 可信度门 → `dewarp_iterative` → 极坐标展开 `0.42R–0.905R` → 切分（列投影最小处吸附）→ 批识别 → `postprocess`（机构名/编码/类型）。字覆盖 0.796（1/4 线程一致），4 线程 84–91 ms/枚。
 
