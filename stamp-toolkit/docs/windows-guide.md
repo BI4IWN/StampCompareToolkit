@@ -1,6 +1,6 @@
 # Windows 版安装与使用
 
-> 版本：v3.6.40 文档 ｜ 适用系统：Windows 10 / 11（64 位）
+> 版本：v3.6.41 文档 ｜ 适用系统：Windows 10 / 11（64 位）
 
 印章比对工具（Stamp Compare Toolkit）在 Windows 与 macOS 上的**官方发行线统一为 Tauri + Rust**。Electron 版仅作中间版存档备选；本轮不提供 Windows Electron 包。
 
@@ -12,16 +12,16 @@
 
 | 文件 | 说明 | 适用场景 |
 |---|---|---|
-| `StampCompareToolkit-Tauri-3.6.40-win-x64-setup.exe` | Tauri NSIS 安装向导，可选安装目录，创建开始菜单/桌面快捷方式 | 正式线，长期使用 |
+| `StampCompareToolkit-Tauri-3.6.41-win-x64-setup.exe` | Tauri NSIS 安装向导，可选安装目录，创建开始菜单/桌面快捷方式 | 正式线，长期使用 |
 
-- 大小：17,080,947 B（约 17.1 MB）。
-- SHA-256：`b3dae0ecf9514381594868e07561004ade50a7240edf12d71ab5196224df8bf2`
-- 产品版本：FileVersion / ProductVersion = 3.6.40；bundle id `com.bi4iwn.stampcompare`；产品名「印章比对工具」。
+- 大小：17,082,233 B（约 17.1 MB）。
+- SHA-256：`0b5c24ff2d558c46bd56f13a7a41be7bd585e1f79fa23130c99fc859efc9b98b`
+- 产品版本：FileVersion / ProductVersion = 3.6.41；bundle id `com.bi4iwn.stampcompare`；产品名「印章比对工具」。
 - 需系统自带 WebView2（Windows 10 1803+ / Windows 11 均内置）。
 - **未做代码签名**。Windows SmartScreen 可能提示「已保护你的电脑」→ 点「更多信息 → 仍要运行」。
-- 在已安装/可运行的环境中，本地服务 `http://127.0.0.1:18970/health` 应返回类似 `{"status":"ok","version":"3.6.40","ocr":true,"engine":"rust"}`。
+- 在已安装/可运行的环境中，本地服务 `http://127.0.0.1:18970/health` 应返回类似 `{"status":"ok","version":"3.6.41","ocr":true,"engine":"rust"}`。
 
-安装包见 [Release v3.6.40](https://github.com/BI4IWN/StampCompareToolkit/releases/tag/v3.6.40)。仓库只保留最新版 Release；需要旧版时请从对应版本标签自行构建。
+安装包见 [Release v3.6.41](https://github.com/BI4IWN/StampCompareToolkit/releases/tag/v3.6.41)。仓库只保留最新版 Release；需要旧版时请从对应版本标签自行构建。
 
 ## 二、系统要求
 
