@@ -5,7 +5,7 @@
 <meta charset="UTF-8">
 <meta http-equiv="Content-Security-Policy" content="default-src * 'unsafe-inline' 'unsafe-eval' data: blob:; worker-src blob: data:; connect-src * data: blob:;">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>印章对比工具 v3.6.40</title>
+<title>印章对比工具 v3.6.41</title>
 <meta name="author" content="李劲松 (BI4IWN)">
 <meta name="description" content="印章对比工具 — 粘贴两张印章图片，自动提取归一化后多模式对比">
 <!-- OCR 由统一启动器 stamp_app.py 提供 (PaddleOCR + HTTP 服务) -->
@@ -4558,7 +4558,7 @@
         <rect x="11.15" y="3.1" width="3.7" height="4.2" fill="#ffffff"/>
         <path d="M8.8 13.6l2.9 3.1 5.4-6" fill="none" stroke="#d92b2b" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
       </svg>
-      <h1 title="印章对比工具 v3.6.40">印章对比工具 <span class="hero-ver" id="hero-ver">v3.6.40</span></h1>
+      <h1 title="印章对比工具 v3.6.41">印章对比工具 <span class="hero-ver" id="hero-ver">v3.6.41</span></h1>
       <div class="header-rec-mode" id="rec-mode-group" role="group" aria-label="识别方式" title="文字提取方式：本地识别（默认）或已配置的 AI 模型">
         <span class="header-rec-label">识别</span>
         <button class="mode-btn active" data-rec="local" aria-pressed="true">本地</button>
@@ -5182,7 +5182,7 @@
    ============================================================ */
 // OCR 服务地址：file:// 直开时无法用相对路径，回退到默认端口 8765
 var OCR_SERVER = location.protocol === 'file:' ? 'http://127.0.0.1:8765' : '';
-const APP_VERSION = '3.6.40';
+const APP_VERSION = '3.6.41';
 
 const state = {
   ref: { original: null, extracted: null, circular: false, rotate: 0, scaleX: 100, scaleY: 100, offsetX: 0, offsetY: 0, corners: null },
@@ -14793,7 +14793,7 @@ statusBar.classList.add('visible');
 <script type="text/plain" id="bundled-operation-manual">
 # 印章对比工具 · 使用说明
 
-本说明对应 v3.6.40。文中引号里的文字就是界面上的按钮或选项名称。桌面版和网页版功能一致，差别只在截图、印章库这类系统能力。
+本说明对应 v3.6.41。文中引号里的文字就是界面上的按钮或选项名称。桌面版和网页版功能一致，差别只在截图、印章库这类系统能力。
 
 ## 一、开始比对
 
