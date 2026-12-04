@@ -1,6 +1,6 @@
 # 印章对比工具 (Stamp Compare Toolkit)
 
-> 当前发行版本与下载表以仓库根目录 [README](../README.md) 为准（**v3.6.40**）。**官方桌面线为 Windows 与 macOS 统一的 Tauri + Rust**；Electron 仅作中间版存档备选。安装与操作见 [docs/operation-manual.md](docs/operation-manual.md)、[docs/windows-guide.md](docs/windows-guide.md) 与 [docs/technical-doc.md](docs/technical-doc.md)。
+> 当前发行版本与下载表以仓库根目录 [README](../README.md) 为准（**v3.6.42**）。**官方桌面线为 Windows 与 macOS 统一的 Tauri + Rust**；Electron 仅作中间版存档备选。安装与操作见 [docs/operation-manual.md](docs/operation-manual.md)、[docs/windows-guide.md](docs/windows-guide.md) 与 [docs/technical-doc.md](docs/technical-doc.md)。
 
 一款面向法务合规与文档核验场景的本地印章对比工具，支持将单据印章与合同印章进行可视化对比和文字识别。
 
@@ -15,6 +15,7 @@
 - **颜色排除**：每个自选色可标记为「提取」（保留）或「排除」（去除），排除色优先——印章提取时把所选排除色的像素剔除（如去除背景色、误捕捉的杂色），点选颜色后在芯片上即可切换
 - **单章即显示**：加载第一枚印章后对比区域立即显示提取结果，可先行人工查验，无需等两枚齐全
 - **多印章候选**：一张图检出多个印章时提供候选切换芯片，单据上的公章 / 财务章可分别提取对比
+- **复制提取图**：提取结果直接复制到剪贴板，「更多」面板的提取图右键或 ⌘C / Ctrl+C 即可（透明底 / 白底），对比画布上右键还可复制当前对比图，粘贴到 Word、微信即用（v3.6.42）
 - **印章库**：缩略图浏览 + 按名称/备注/识别文字即时搜索，几百枚也不卡（v3.6.40 本地过滤 + 缩略图懒加载），一键载入到参考章或待验章
 - **一键自动对齐**：外缘定圆心（圆/椭圆拟合取优，缺角的章也准）+ 章面内部穷举定旋转 + 亚像素软重合度精调，自动计算旋转 / 缩放 / 偏移（快捷键 `A`），对齐后即时给出相似度与差异提示；参考章圆心自动归位到画布中心
 - **三种对比模式**：叠加模式（双色叠印）、滑块模式（左右分割对比）、并排模式（等大并列展示）

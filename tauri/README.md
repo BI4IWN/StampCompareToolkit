@@ -12,7 +12,7 @@ tauri/
 ├── web/                    # sync-web 生成（index.html 不入库）
 └── src-tauri/
     ├── Cargo.toml          # tauri 2 + axum + stamp-core + stamp-ocr
-    ├── tauri.conf.json     # version 3.6.40，identifier com.bi4iwn.stampcompare
+    ├── tauri.conf.json     # version 3.6.42，identifier com.bi4iwn.stampcompare
     ├── models/             # 随包 ONNX 与字典
     └── src/main.rs         # 本地 axum：/、/health、/ocr 等，默认 127.0.0.1:18970
 ```

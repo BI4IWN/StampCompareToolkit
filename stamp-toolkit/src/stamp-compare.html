@@ -5,7 +5,7 @@
 <meta charset="UTF-8">
 <meta http-equiv="Content-Security-Policy" content="default-src * 'unsafe-inline' 'unsafe-eval' data: blob:; worker-src blob: data:; connect-src * data: blob:;">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>印章对比工具 v3.6.41</title>
+<title>印章对比工具 v3.6.42</title>
 <meta name="author" content="李劲松 (BI4IWN)">
 <meta name="description" content="印章对比工具 — 粘贴两张印章图片，自动提取归一化后多模式对比">
 <!-- OCR 由统一启动器 stamp_app.py 提供 (PaddleOCR + HTTP 服务) -->
@@ -637,6 +637,52 @@
     font-weight: 500;
     letter-spacing: 0.3px;
   }
+
+  /* 印章右键菜单：复制提取图 / 对比图 */
+  .ext-menu {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 1000;
+    min-width: 236px;
+    padding: 5px;
+    border: 1px solid var(--border-strong);
+    border-radius: 10px;
+    background: var(--surface-solid);
+    box-shadow: var(--shadow-dialog);
+    font-size: 13px;
+    color: var(--text);
+  }
+
+  .ext-menu[hidden] { display: none; }
+
+  .ext-menu-head {
+    padding: 6px 10px 5px;
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--text-tertiary);
+  }
+
+  .ext-menu-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 28px;
+    width: 100%;
+    padding: 7px 10px;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .ext-menu-item:hover,
+  .ext-menu-item:focus-visible { background: var(--surface-hover); outline: none; }
+  .ext-menu-item kbd { flex: none; }
+  .ext-menu-sep { height: 1px; margin: 5px 6px; background: var(--border); }
 
   /* 多印章候选切换芯片：一张图检出多个印章时显示 */
   .stamp-candidates {
@@ -4558,7 +4604,7 @@
         <rect x="11.15" y="3.1" width="3.7" height="4.2" fill="#ffffff"/>
         <path d="M8.8 13.6l2.9 3.1 5.4-6" fill="none" stroke="#d92b2b" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
       </svg>
-      <h1 title="印章对比工具 v3.6.41">印章对比工具 <span class="hero-ver" id="hero-ver">v3.6.41</span></h1>
+      <h1 title="印章对比工具 v3.6.42">印章对比工具 <span class="hero-ver" id="hero-ver">v3.6.42</span></h1>
       <div class="header-rec-mode" id="rec-mode-group" role="group" aria-label="识别方式" title="文字提取方式：本地识别（默认）或已配置的 AI 模型">
         <span class="header-rec-label">识别</span>
         <button class="mode-btn active" data-rec="local" aria-pressed="true">本地</button>
@@ -4984,8 +5030,10 @@
     <span class="status-actions" id="status-actions"></span>
   </div>
 
+  <div class="ext-menu" id="ext-menu" role="menu" aria-label="复制印章图" hidden></div>
+
   <div class="kbd-hints" id="kbd-hints">
-    <kbd>⌘O</kbd> 导入 &nbsp; <kbd>⌘E</kbd> 导出 &nbsp; <kbd>⌘1</kbd> 参考章 &nbsp; <kbd>⌘2</kbd> 待验章 &nbsp;
+    <kbd>⌘O</kbd> 导入 &nbsp; <kbd>⌘E</kbd> 导出 &nbsp; <kbd>⌘C</kbd> 复制提取图 &nbsp; <kbd>⌘1</kbd> 参考章 &nbsp; <kbd>⌘2</kbd> 待验章 &nbsp;
     <kbd>1</kbd> 叠加 &nbsp; <kbd>2</kbd> 滑块 &nbsp; <kbd>3</kbd> 并排 &nbsp;
     <kbd>A</kbd> 自动对齐 &nbsp; <kbd>D</kbd> 差异高亮 &nbsp; <kbd>R</kbd> 重置 &nbsp;
     <kbd>← →</kbd> 旋转 &nbsp; <kbd>↑ ↓</kbd> 缩放 &nbsp;
@@ -5182,7 +5230,7 @@
    ============================================================ */
 // OCR 服务地址：file:// 直开时无法用相对路径，回退到默认端口 8765
 var OCR_SERVER = location.protocol === 'file:' ? 'http://127.0.0.1:8765' : '';
-const APP_VERSION = '3.6.41';
+const APP_VERSION = '3.6.42';
 
 const state = {
   ref: { original: null, extracted: null, circular: false, rotate: 0, scaleX: 100, scaleY: 100, offsetX: 0, offsetY: 0, corners: null },
@@ -5315,7 +5363,8 @@ toolbarMore.addEventListener('click', () => {
   setToolbarAdvanced(toolbarAdvanced.hidden);
 });
 document.addEventListener('click', (e) => {
-  if (!toolbarAdvanced.hidden && !toolbarAdvanced.contains(e.target) && !toolbarMore.contains(e.target)) {
+  // 右键菜单挂在面板外面：在菜单上点「复制」不算点到面板外，别把「更多」连带关掉
+  if (!toolbarAdvanced.hidden && !toolbarAdvanced.contains(e.target) && !toolbarMore.contains(e.target) && !e.target.closest('#ext-menu')) {
     setToolbarAdvanced(false);
   }
 });
@@ -6715,6 +6764,9 @@ function detectFaintInk(canvasEl) {
   return { rgb, hex: '#' + rgb.map(v => v.toString(16).padStart(2, '0')).join(''), hits, samples, coverage: samples ? hits / samples : 0 };
 }
 
+// 复制快捷键的写法：Mac 上是 ⌘C，Windows 上是 Ctrl+C
+const COPY_KEY_LABEL = /Mac|iPhone|iPad/.test(navigator.platform || '') ? '⌘C' : 'Ctrl+C';
+
 // 绘制提取结果到小预览画布
 function drawExtractedPreview(target, extractedCanvas) {
   const extCanvas = target === 'ref' ? $('#ext-ref') : $('#ext-test');
@@ -6728,7 +6780,7 @@ function drawExtractedPreview(target, extractedCanvas) {
   ectx.drawImage(extractedCanvas, 0, 0, size, size);
   extCanvas.style.width = size + 'px';
   extCanvas.style.height = size + 'px';
-  extCanvas.title = zoom > 1 ? `当前 ${zoom}× · 点击继续放大（1×→2×→3×→4× 循环）` : '点击放大（1×→2×→3×→4× 循环）';
+  extCanvas.title = (zoom > 1 ? `当前 ${zoom}× · 点击继续放大（1×→2×→3×→4× 循环）` : '点击放大（1×→2×→3×→4× 循环）') + ` · 右键或 ${COPY_KEY_LABEL} 复制`;
 }
 
 // 提取缩略图：非取色模式点击循环缩放 1×→2×→3×→4×；取色模式下可在其上点选颜色
@@ -6774,7 +6826,153 @@ const PREVIEW_ZOOM_LEVELS = [1, 2, 3, 4];
     state.previewZoom[target] = next;
     drawExtractedPreview(target, state[target].extracted);
   });
+  // 右键：复制菜单（替换浏览器的默认菜单）
+  canvasEl.addEventListener('contextmenu', (e) => {
+    if (!state[target].extracted) return;
+    e.preventDefault();
+    openStampCopyMenu(target, e.clientX, e.clientY);
+  });
 });
+// 对比画布里两枚章都有：菜单把两枚的提取图都列出来，最后给一份当前画面
+cmpCanvas.addEventListener('contextmenu', (e) => {
+  if (!state.ref.extracted && !state.test.extracted) return;
+  e.preventDefault();
+  const items = [];
+  ['ref', 'test'].forEach((t) => {
+    if (!state[t].extracted) return;
+    items.push({ label: `复制${stampLabel(t)}提取图`, key: state.target === t ? COPY_KEY_LABEL : '', run: () => copyStampImage(t) });
+  });
+  items.push({ label: '复制对比图', sepBefore: true, run: () => copyPngToClipboard(cmpCanvas, '对比图', '', true) });
+  openStampMenu(e.clientX, e.clientY, '复制到剪贴板', items);
+});
+// 鼠标停在「更多」里哪一枚的提取图上，⌘C 就优先复制这一枚
+[['ref', '#ext-ref'], ['test', '#ext-test']].forEach(([target, sel]) => {
+  const column = $(sel).closest('.extracted-item');
+  column.addEventListener('mouseenter', () => { copyHover = target; });
+  column.addEventListener('mouseleave', () => { if (copyHover === target) copyHover = null; });
+});
+
+/* ============================================================
+   复制印章图：右键菜单 / ⌘C / Ctrl+C
+   ⌘C 和菜单第一项复制的是当前显示的那份提取结果（含颜色加深档位），PNG，默认透明底；
+   菜单里另给白底 —— 个别软件会把透明底贴成黑块
+   ============================================================ */
+const extMenu = $('#ext-menu');
+let copyHover = null;       // 鼠标停在哪一枚的提取图上
+
+// 同步转 PNG Blob：navigator.clipboard.write 放在用户手势的回调里当场调用最稳妥
+// （各内核对手势之外的写入策略不一，toBlob 的回调还要晚一步）。whiteBg：透明底下垫白纸
+function canvasPngBlob(src, whiteBg) {
+  if (!src || !src.width || !src.height) return null;
+  if (whiteBg) {
+    const cv = document.createElement('canvas');
+    cv.width = src.width; cv.height = src.height;
+    const g = cv.getContext('2d');
+    g.fillStyle = '#ffffff';
+    g.fillRect(0, 0, cv.width, cv.height);
+    g.drawImage(src, 0, 0);
+    src = cv;
+  }
+  const b64 = src.toDataURL('image/png').split(',')[1];
+  const bin = atob(b64);
+  const u8 = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  return new Blob([u8], { type: 'image/png' });
+}
+
+// 把一块画布写进系统剪贴板
+async function copyPngToClipboard(canvas, name, desc, whiteBg) {
+  let blob = null;
+  try { blob = canvasPngBlob(canvas, whiteBg); } catch (e) { blob = null; }
+  if (!blob) { showStatus(`复制失败：${name}导出 PNG 时出错`); return false; }
+  if (!navigator.clipboard || typeof navigator.clipboard.write !== 'function' || typeof ClipboardItem === 'undefined') {
+    showStatus('复制失败：当前环境不支持往剪贴板写图片');
+    return false;
+  }
+  try {
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+    showStatus(`已复制${name}${desc ? `（${desc}）` : ''} — 可直接粘贴到 Word、微信等`);
+    return true;
+  } catch (e) {
+    showStatus(`复制失败：系统没有允许写入剪贴板（${(e && e.name) || '未知原因'}）— 先点一下页面再试`);
+    return false;
+  }
+}
+
+// 复制某一枚章的提取图；whiteBg 为真时垫白底
+function copyStampImage(target, opts) {
+  const whiteBg = !!(opts && opts.whiteBg);
+  const src = state[target] && state[target].extracted;
+  const name = stampLabel(target) + '提取图';
+  if (!src) { showStatus(`${stampLabel(target)}还没有提取结果，无法复制`); return Promise.resolve(false); }
+  return copyPngToClipboard(src, name, `${src.width}×${src.height}${whiteBg ? '，白底' : '，透明底'}`, whiteBg);
+}
+
+// 「更多」面板里某一枚提取图的右键菜单
+function openStampCopyMenu(target, x, y) {
+  const src = state[target] && state[target].extracted;
+  if (!src) return;
+  openStampMenu(x, y, `${stampLabel(target)} · 提取结果 ${src.width}×${src.height}`, [
+    { label: '复制提取图', key: COPY_KEY_LABEL, run: () => copyStampImage(target) },
+    { label: '复制提取图（白底）', run: () => copyStampImage(target, { whiteBg: true }) },
+  ]);
+}
+
+// items：[{ label, key, run, sepBefore }]
+function openStampMenu(x, y, title, items) {
+  if (!items.length) return;
+  extMenu.textContent = '';
+  const head = document.createElement('div');
+  head.className = 'ext-menu-head';
+  head.textContent = title;
+  extMenu.appendChild(head);
+  items.forEach((it) => {
+    if (it.sepBefore) { const hr = document.createElement('div'); hr.className = 'ext-menu-sep'; extMenu.appendChild(hr); }
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'ext-menu-item';
+    b.setAttribute('role', 'menuitem');
+    const s = document.createElement('span');
+    s.textContent = it.label;
+    b.appendChild(s);
+    if (it.key) { const k = document.createElement('kbd'); k.textContent = it.key; b.appendChild(k); }
+    b.addEventListener('click', () => { closeExtMenu(); it.run(); });
+    extMenu.appendChild(b);
+  });
+  // 先显示再量尺寸，贴着窗口边缘右键时菜单不会被截掉
+  extMenu.hidden = false;
+  const r = extMenu.getBoundingClientRect();
+  extMenu.style.left = Math.max(8, Math.min(window.innerWidth - r.width - 8, x)) + 'px';
+  extMenu.style.top = Math.max(8, Math.min(window.innerHeight - r.height - 8, y)) + 'px';
+}
+
+function closeExtMenu() {
+  extMenu.hidden = true;
+}
+
+// ⌘C 复制哪一枚：鼠标停在「更多」里哪枚的提取图上就复制哪枚；否则是当前操作对象；再不行取已提取的另一枚
+function copyTargetForKey() {
+  if (copyHover && state[copyHover] && state[copyHover].extracted) return copyHover;
+  if (state[state.target] && state[state.target].extracted) return state.target;
+  const other = state.target === 'ref' ? 'test' : 'ref';
+  return state[other] && state[other].extracted ? other : null;
+}
+
+// 菜单外按下、切走窗口、页面滚动、Esc / Tab：收起
+document.addEventListener('pointerdown', (e) => {
+  if (!extMenu.hidden && !extMenu.contains(e.target)) closeExtMenu();
+}, true);
+window.addEventListener('blur', closeExtMenu);
+window.addEventListener('resize', closeExtMenu);
+document.addEventListener('scroll', (e) => {
+  if (!extMenu.hidden && !extMenu.contains(e.target)) closeExtMenu();
+}, true);
+document.addEventListener('keydown', (e) => {
+  if (extMenu.hidden) return;
+  if (e.key !== 'Escape' && e.key !== 'Tab') return;
+  closeExtMenu();
+  if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); }   // 只收菜单，别连带退出取色模式
+}, true);
 
 /* ============================================================
    多印章候选 — 一张图检出多个印章时可切换提取目标
@@ -12909,6 +13107,16 @@ document.addEventListener('keydown', (e) => {
     if (state.ref.extracted || state.test.extracted || state.ref.original || state.test.original) clearAllComparison();
     return;
   }
+  // ⌘C / Ctrl+C：复制提取图。页面上选中了文字时不管，照常复制文字
+  if (hasModifier && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'c') {
+    const sel = window.getSelection();
+    if (sel && !sel.isCollapsed && sel.toString()) return;
+    const copyTarget = copyTargetForKey();
+    if (!copyTarget) return;
+    e.preventDefault();
+    copyStampImage(copyTarget);
+    return;
+  }
   if (hasModifier && (e.key === '1' || e.key === '2')) {
     e.preventDefault();
     const nextTarget = e.key === '1' ? 'ref' : 'test';
@@ -14793,13 +15001,15 @@ statusBar.classList.add('visible');
 <script type="text/plain" id="bundled-operation-manual">
 # 印章对比工具 · 使用说明
 
-本说明对应 v3.6.41。文中引号里的文字就是界面上的按钮或选项名称。桌面版和网页版功能一致，差别只在截图、印章库这类系统能力。
+本说明对应 v3.6.42。文中引号里的文字就是界面上的按钮或选项名称。桌面版和网页版功能一致，差别只在截图、印章库这类系统能力。
 
 ## 一、开始比对
 
 把两枚章分别放进左侧「参考章」和「待验章」。三种方式都行：把图片拖进来、复制后按 ⌘V 粘贴、点「选择文件…」。桌面版可以先按 ⌘⇧S 截图，截完直接选「→ 参考章」或「→ 待验章」。
 
 放进去之后程序会自动提取墨迹、自动对齐，右侧给出相似度和判定。只放一枚也能看，提取结果会马上显示出来，方便先确认提得干不干净。
+
+提取好的章可以直接复制走。打开「更多」，在提取图上右键选「复制提取图」；或者把鼠标停在那枚章的提取图上按 ⌘C（Windows 是 Ctrl+C），鼠标没停在上面时，复制的是当前操作对象。默认是透明底，菜单里另有一份白底的。在中间画布上右键，两枚章的提取图和当前对比图都在菜单里。复制出来的是 PNG，粘贴到 Word、微信都能用。
 
 有一点要注意：两枚章要来自同一位置。跨页比对会带上不同的正文背景，相似度必然偏低，这不是识别出错。
 
@@ -14930,6 +15140,7 @@ AI 的配置在「更多 → AI 识别设置…」。每个服务商分别保存
 | 画布内滚轮 | 旋转，Shift 加速 |
 | Ctrl 或 ⌘ 加滚轮 | 缩放 |
 | 导出对比图 | ⌘E |
+| 复制提取图 | ⌘C（Windows 为 Ctrl+C） |
 | 清空当前对比 | ⌘⇧⌫ |
 | 查看器内 | Esc 退出取色或关闭查看器 |
 
@@ -14944,6 +15155,7 @@ AI 的配置在「更多 → AI 识别设置…」。每个服务商分别保存
 | 章是歪的或椭圆的 | 保持「圆章校正」开启；不行就关掉对比一下；再不行用圆形裁切圈正 |
 | 两枚章一深一浅 | 不用处理，相似度按墨色归一计算，深浅不影响结论 |
 | 相似度只有个位数 | 先确认是不是同一枚章、有没有对齐；开差异高亮看是不是整体错位 |
+| ⌘C 没反应，或提示「复制失败」 | 先用鼠标点一下页面再按；光标在输入框里时 ⌘C 复制的是文字 |
 | AI 一直失败 | 看面板原因；换「文本解析」；核对密钥和模型名 |
 | 存库后日期显示「—」 | 文件没有创建时间，属于正常兜底，不影响载入 |
 | 圆形裁切后章边还有白圈 | 边界比章环大了一点，把控制点往里收 2–3 像素再应用 |
